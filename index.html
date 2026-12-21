@@ -232,7 +232,8 @@
     }
     .zoom-pill.show { display: flex; }
     .zoom-pill button { border: none; background: transparent; height: 26px; min-width: 26px; border-radius: 13px; padding: 0 7px; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
-    .zoom-pill button:hover { background: var(--bg-hover); }
+    .zoom-pill button:hover:not(:disabled) { background: var(--bg-hover); }
+    .zoom-pill button:disabled { opacity: 0.3; cursor: default; }
 
     .top-zoom-reset {
       display: none; align-items: center; gap: 4px;
@@ -311,9 +312,17 @@
     /* Sticky Viewport Vector Canvas */
     .canvas-sticky-wrap { position: sticky; top: 0; height: 0; z-index: 10; pointer-events: none; }
     #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; display: block; pointer-events: none; touch-action: auto; }
-    .main.draw-mode #drawCanvas { pointer-events: auto; touch-action: none; cursor: crosshair; }
-    .main.draw-mode.pencil-only #drawCanvas { touch-action: pan-y; }
+    .main.draw-mode #drawCanvas {
+      pointer-events: auto;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      cursor: crosshair;
+    }
+    .main.draw-mode.pencil-only #drawCanvas { touch-action: none; }
     .main.draw-mode.pencil-only.is-zoomed #drawCanvas { touch-action: none; }
+    .main.draw-mode .note-scroll { overscroll-behavior: contain; }
     .main:not(.draw-mode) .note-editor {
       user-select: text !important;
       -webkit-user-select: text !important;
@@ -1589,6 +1598,7 @@
         hoverPoint: null,
         activeSnapTarget: null,
         activePointerId: null,
+        activePointerType: '',
         lastTapTime: 0,
         lastTapPos: null,
         activeTableCell: null
@@ -2250,6 +2260,7 @@
         zoomPill.classList.toggle('show', zoomed);
         const pctText = `${Math.round(state.zoom * 100)}%`;
         zoomLabel.textContent = pctText;
+        $('zoomOutBtn').disabled = state.zoom <= 1.001;
         $('topZoomResetBtn').classList.toggle('show', zoomed);
         $('topZoomLabel').textContent = pctText;
 
@@ -2264,7 +2275,11 @@
       }
 
       function setZoomAnchored(nextZoom, screenX, screenY) {
-        nextZoom = clamp(nextZoom, 0.5, 5.0);
+        nextZoom = clamp(nextZoom, 1.0, 5.0);
+        if (nextZoom <= 1.001) {
+          resetZoom(true);
+          return;
+        }
         const scrollTop = noteScroll.scrollTop;
         const wx = (screenX - state.panX) / state.zoom;
         const wy = (screenY + scrollTop - state.panY) / state.zoom;
@@ -2281,6 +2296,7 @@
           mainEl.classList.remove('is-zoomed');
           paperStage.classList.remove('zoom-vector-bg');
           zoomPill.classList.remove('show');
+          $('zoomOutBtn').disabled = true;
           $('topZoomResetBtn').classList.remove('show');
           textLayer.style.transform = '';
         }
@@ -4646,6 +4662,11 @@
         closeAllPopovers();
         e.preventDefault();
         state.activePointerId = e.pointerId;
+        state.activePointerType = e.pointerType || '';
+        if (e.pointerType === 'pen') {
+          twoF.active = false;
+          twoF.cancelled = true;
+        }
         try { canvas.setPointerCapture(e.pointerId); } catch {}
 
         const rawPt = screenToWorld(e.clientX, e.clientY);
@@ -5794,6 +5815,7 @@
       function handlePointerUp(e) {
         if (e.pointerId !== state.activePointerId) return;
         state.activePointerId = null;
+        state.activePointerType = '';
         const note = getActiveNote();
 
         if (state.tool === 'bucket') {
@@ -6141,10 +6163,32 @@
       canvas.addEventListener('pointercancel', handlePointerUp);
       canvas.addEventListener('pointerleave', () => { if (!state.isDrawing) { state.hoverPoint = null; state.activeSnapTarget = null; requestRender(); } });
 
+      // Prevent iPadOS Safari from turning Apple Pencil strokes into scroll/callout/pointercancel
+      canvas.addEventListener('touchstart', (e) => {
+        if (!state.drawMode) return;
+        for (let i = 0; i < e.touches.length; i++) {
+          if (e.touches[i].touchType === 'stylus') {
+            e.preventDefault();
+            twoF.active = false;
+            twoF.cancelled = true;
+            return;
+          }
+        }
+      }, { passive: false });
+      canvas.addEventListener('touchmove', (e) => {
+        if (!state.drawMode) return;
+        for (let i = 0; i < e.touches.length; i++) {
+          if (e.touches[i].touchType === 'stylus') {
+            e.preventDefault();
+            return;
+          }
+        }
+      }, { passive: false });
+
       /* ============================================================
          2-FINGER PINCH-ZOOM/PAN + 2-FINGER TAP TO UNDO!
          ============================================================ */
-      let twoF = { active: false, mode: 'pending', maxFingers: 0, startTime: 0, starts: new Map(), startDist: 0, startMid: null, startZoom: 1, startPanX: 0, startPanY: 0, cancelled: false };
+      let twoF = { active: false, mode: 'pending', maxFingers: 0, startTime: 0, starts: new Map(), startDist: 0, startMid: null, startZoom: 1, startPanX: 0, startPanY: 0, startScrollTop: 0, panStartX: 0, panStartY: 0, cancelled: false };
 
       function getDirectTouches(list) {
         const out = [];
@@ -6152,12 +6196,23 @@
         return out;
       }
 
+      function hasStylusActivity(touchList) {
+        if (state.activePointerType === 'pen') return true;
+        if (state.activeStroke || state.isDrawing) return true;
+        if (touchList) {
+          for (let i = 0; i < touchList.length; i++) {
+            if (touchList[i].touchType === 'stylus') return true;
+          }
+        }
+        return false;
+      }
+
       mainEl.addEventListener('touchstart', (e) => {
         if (e.target.closest('.toolbar, .draw-toolbar-wrap, .popover, .ruler-overlay, .zoom-pill')) return;
-        for (let i = 0; i < e.touches.length; i++) if (e.touches[i].touchType === 'stylus') { twoF.cancelled = true; return; }
+        if (hasStylusActivity(e.touches)) { twoF.active = false; twoF.cancelled = true; return; }
         const directs = getDirectTouches(e.touches);
         if (directs.length === 1 && !twoF.active) {
-          twoF = { active: true, mode: 'pending', maxFingers: 1, startTime: Date.now(), starts: new Map([[directs[0].identifier, { x: directs[0].clientX, y: directs[0].clientY }]]), startDist: 0, startMid: null, startZoom: state.zoom, startPanX: state.panX, startPanY: state.panY, cancelled: false };
+          twoF = { active: true, mode: 'pending', maxFingers: 1, startTime: Date.now(), starts: new Map([[directs[0].identifier, { x: directs[0].clientX, y: directs[0].clientY }]]), startDist: 0, startMid: null, startZoom: state.zoom, startPanX: state.panX, startPanY: state.panY, startScrollTop: noteScroll.scrollTop, panStartX: directs[0].clientX, panStartY: directs[0].clientY, cancelled: false };
         } else if (twoF.active) {
           if (directs.length > twoF.maxFingers) twoF.maxFingers = directs.length;
           directs.forEach((t) => { if (!twoF.starts.has(t.identifier)) twoF.starts.set(t.identifier, { x: t.clientX, y: t.clientY }); });
@@ -6165,7 +6220,7 @@
           if (directs.length === 2) {
             // Cancel any tiny accidental stroke started by finger 1
             if (state.activeStroke && state.activeStroke.points.length <= 4 && (Date.now() - twoF.startTime < 240)) {
-              state.activeStroke = null; state.isDrawing = false; state.activePointerId = null; requestRender();
+              state.activeStroke = null; state.isDrawing = false; state.activePointerId = null; state.activePointerType = ''; requestRender();
             }
             const rect = canvas.getBoundingClientRect();
             const d = Math.hypot(directs[1].clientX - directs[0].clientX, directs[1].clientY - directs[0].clientY);
@@ -6180,6 +6235,7 @@
 
       mainEl.addEventListener('touchmove', (e) => {
         if (!twoF.active || twoF.cancelled) return;
+        if (hasStylusActivity(e.touches)) { twoF.active = false; twoF.cancelled = true; return; }
         const directs = getDirectTouches(e.touches);
         if (directs.length === 2 && twoF.startMid) {
           const rect = canvas.getBoundingClientRect();
@@ -6193,34 +6249,51 @@
           }
           if (twoF.mode === 'pinch') {
             e.preventDefault();
-            const nextZoom = clamp(twoF.startZoom * (curDist / twoF.startDist), 0.5, 5.0);
-            const scrollTop = noteScroll.scrollTop;
-            const wx = (twoF.startMid.x - twoF.startPanX) / twoF.startZoom;
-            const wy = (twoF.startMid.y + scrollTop - twoF.startPanY) / twoF.startZoom;
-            state.zoom = nextZoom;
-            state.panX = curMid.x - wx * nextZoom;
-            state.panY = curMid.y + scrollTop - wy * nextZoom;
+            const nextZoom = clamp(twoF.startZoom * (curDist / twoF.startDist), 1.0, 5.0);
+            if (nextZoom <= 1.001) {
+              state.zoom = 1;
+              state.panX = 0;
+              state.panY = 0;
+            } else {
+              const scrollTop = noteScroll.scrollTop;
+              const wx = (twoF.startMid.x - twoF.startPanX) / twoF.startZoom;
+              const wy = (twoF.startMid.y + scrollTop - twoF.startPanY) / twoF.startZoom;
+              state.zoom = nextZoom;
+              state.panX = curMid.x - wx * nextZoom;
+              state.panY = curMid.y + scrollTop - wy * nextZoom;
+            }
             updateZoomUI();
           }
-        } else if (directs.length === 1 && state.pencilOnly && state.drawMode && mainEl.classList.contains('is-zoomed')) {
-          // Apple Pencil Only mode + zoomed: 1 finger smoothly pans the canvas!
+        } else if (directs.length === 1 && state.pencilOnly && state.drawMode) {
+          // Apple Pencil Only mode: 1 finger pans when zoomed OR scrolls vertically when at 100%,
+          // without ever letting native browser scroll cancel Apple Pencil writing!
           const t = directs[0];
           const st = twoF.starts.get(t.identifier);
           if (st) {
             const dx = t.clientX - st.x;
             const dy = t.clientY - st.y;
-            if (twoF.mode === 'pending' && Math.hypot(dx, dy) > 6) {
-              twoF.mode = 'pan1';
-              twoF.startPanX = state.panX;
-              twoF.startPanY = state.panY;
-              twoF.panStartX = t.clientX;
-              twoF.panStartY = t.clientY;
+            const isZoomed = mainEl.classList.contains('is-zoomed');
+            if (twoF.mode === 'pending' && Math.hypot(dx, dy) > 8) {
+              if (isZoomed) {
+                twoF.mode = 'pan1';
+                twoF.startPanX = state.panX;
+                twoF.startPanY = state.panY;
+                twoF.panStartX = t.clientX;
+                twoF.panStartY = t.clientY;
+              } else {
+                twoF.mode = 'scroll1';
+                twoF.startScrollTop = noteScroll.scrollTop;
+                twoF.panStartY = t.clientY;
+              }
             }
             if (twoF.mode === 'pan1') {
               e.preventDefault();
               state.panX = twoF.startPanX + (t.clientX - twoF.panStartX);
               state.panY = twoF.startPanY + (t.clientY - twoF.panStartY);
               updateZoomUI();
+            } else if (twoF.mode === 'scroll1') {
+              e.preventDefault();
+              noteScroll.scrollTop = Math.max(0, twoF.startScrollTop - (t.clientY - twoF.panStartY));
             }
           }
         } else if (twoF.mode === 'pending') {
