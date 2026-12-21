@@ -315,14 +315,36 @@
     .main.draw-mode #drawCanvas {
       pointer-events: auto;
       touch-action: none;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-touch-callout: none;
+      -webkit-user-select: none !important;
+      user-select: none !important;
+      -webkit-touch-callout: none !important;
       cursor: crosshair;
     }
     .main.draw-mode.pencil-only #drawCanvas { touch-action: none; }
     .main.draw-mode.pencil-only.is-zoomed #drawCanvas { touch-action: none; }
-    .main.draw-mode .note-scroll { overscroll-behavior: contain; }
+    .main.draw-mode,
+    .main.draw-mode .note-scroll,
+    .main.draw-mode .paper-stage,
+    .main.draw-mode .text-layer,
+    .main.draw-mode .note-meta-bar,
+    .main.draw-mode .note-title-input,
+    .main.draw-mode .note-editor,
+    .main.draw-mode .note-editor * {
+      -webkit-user-select: none !important;
+      user-select: none !important;
+      -webkit-touch-callout: none !important;
+    }
+    .main.draw-mode .text-layer,
+    .main.draw-mode .note-title-input,
+    .main.draw-mode .note-editor {
+      pointer-events: none !important;
+      touch-action: none !important;
+    }
+    .main.draw-mode .note-scroll {
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-overflow-scrolling: auto;
+    }
     .main:not(.draw-mode) .note-editor {
       user-select: text !important;
       -webkit-user-select: text !important;
@@ -332,7 +354,6 @@
     }
     .main.draw-mode.tool-eraser #drawCanvas { cursor: cell; }
     .main.draw-mode.tool-select #drawCanvas { cursor: default; }
-    .main.draw-mode .note-editor { user-select: none; -webkit-user-select: none; }
     .main.readonly .note-editor { pointer-events: none; }
     .main.readonly #drawCanvas { pointer-events: none !important; }
 
@@ -2042,6 +2063,7 @@
         const isDel = !!note.deletedAt;
         mainEl.classList.toggle('readonly', isDel);
         noteTitleInput.disabled = isDel;
+        noteEditor.setAttribute('contenteditable', (!isDel && !state.drawMode) ? 'true' : 'false');
         deletedNoticeBar.classList.toggle('show', isDel);
         if (isDel && state.drawMode) setDrawMode(false);
 
@@ -4664,8 +4686,10 @@
         state.activePointerId = e.pointerId;
         state.activePointerType = e.pointerType || '';
         if (e.pointerType === 'pen') {
+          lastStylusTime = Date.now();
           twoF.active = false;
           twoF.cancelled = true;
+          try { window.getSelection()?.removeAllRanges(); } catch {}
         }
         try { canvas.setPointerCapture(e.pointerId); } catch {}
 
@@ -5496,6 +5520,7 @@
       function handlePointerMove(e) {
         const note = getActiveNote();
         if (!note || note.deletedAt || !state.drawMode) return;
+        if (e.pointerType === 'pen') lastStylusTime = Date.now();
         const rawPt = screenToWorld(e.clientX, e.clientY);
         rawPt.p = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
 
@@ -5814,6 +5839,7 @@
 
       function handlePointerUp(e) {
         if (e.pointerId !== state.activePointerId) return;
+        if (e.pointerType === 'pen') lastStylusTime = Date.now();
         state.activePointerId = null;
         state.activePointerType = '';
         const note = getActiveNote();
@@ -6154,63 +6180,113 @@
         }
       });
 
+      // Block iPadOS text-editing callout menu (Paste / Select / Select All / Format) & native selection while in Draw Mode
+      const DRAW_UI_EXCLUDE = '.toolbar, .draw-toolbar-wrap, .popover, .ruler-overlay, .zoom-pill, #selectionBar, #angleModeBar, #pointMenuBar, #polyCreatorBar, #angleCreatorBar, .table-tools-bar, .deleted-notice-bar';
+
+      mainEl.addEventListener('contextmenu', (e) => {
+        if (!state.drawMode) return;
+        if (e.target.closest('input, textarea, .popover')) return;
+        e.preventDefault();
+        try { window.getSelection()?.removeAllRanges(); } catch {}
+      }, true);
+
+      document.addEventListener('selectstart', (e) => {
+        if (!state.drawMode) return;
+        if (e.target.closest('input, textarea, .popover, .sidebar')) return;
+        e.preventDefault();
+      }, true);
+
       canvas.addEventListener('pointerdown', handlePointerDown);
       canvas.addEventListener('pointermove', handlePointerMove);
-      canvas.addEventListener('pointerleave', () => {
-        if (state.eraserCursorPt) { state.eraserCursorPt = null; requestRender(); }
-      });
       canvas.addEventListener('pointerup', handlePointerUp);
       canvas.addEventListener('pointercancel', handlePointerUp);
-      canvas.addEventListener('pointerleave', () => { if (!state.isDrawing) { state.hoverPoint = null; state.activeSnapTarget = null; requestRender(); } });
-
-      // Prevent iPadOS Safari from turning Apple Pencil strokes into scroll/callout/pointercancel
-      canvas.addEventListener('touchstart', (e) => {
-        if (!state.drawMode) return;
-        for (let i = 0; i < e.touches.length; i++) {
-          if (e.touches[i].touchType === 'stylus') {
-            e.preventDefault();
-            twoF.active = false;
-            twoF.cancelled = true;
-            return;
-          }
-        }
-      }, { passive: false });
-      canvas.addEventListener('touchmove', (e) => {
-        if (!state.drawMode) return;
-        for (let i = 0; i < e.touches.length; i++) {
-          if (e.touches[i].touchType === 'stylus') {
-            e.preventDefault();
-            return;
-          }
-        }
-      }, { passive: false });
+      canvas.addEventListener('pointerleave', () => {
+        if (state.eraserCursorPt) { state.eraserCursorPt = null; }
+        if (!state.isDrawing) { state.hoverPoint = null; state.activeSnapTarget = null; }
+        requestRender();
+      });
 
       /* ============================================================
-         2-FINGER PINCH-ZOOM/PAN + 2-FINGER TAP TO UNDO!
+         PALM REJECTION, SCROLL GUARD & 2-FINGER PINCH/UNDO
          ============================================================ */
+      let lastStylusTime = 0;
+      const PALM_RADIUS_PX = 22;
+      const PALM_COOLDOWN_MS = 450;
       let twoF = { active: false, mode: 'pending', maxFingers: 0, startTime: 0, starts: new Map(), startDist: 0, startMid: null, startZoom: 1, startPanX: 0, startPanY: 0, startScrollTop: 0, panStartX: 0, panStartY: 0, cancelled: false };
 
-      function getDirectTouches(list) {
-        const out = [];
-        for (let i = 0; i < list.length; i++) if (!list[i].touchType || list[i].touchType === 'direct') out.push(list[i]);
-        return out;
+      function isPalmTouch(t) {
+        return (t.radiusX || 0) >= PALM_RADIUS_PX || (t.radiusY || 0) >= PALM_RADIUS_PX;
       }
 
-      function hasStylusActivity(touchList) {
-        if (state.activePointerType === 'pen') return true;
-        if (state.activeStroke || state.isDrawing) return true;
-        if (touchList) {
-          for (let i = 0; i < touchList.length; i++) {
-            if (touchList[i].touchType === 'stylus') return true;
-          }
+      function isWritingToolActive() {
+        return state.drawMode && (state.tool === 'pen' || state.tool === 'highlighter' || state.tool === 'pencil' || state.tool === 'eraser');
+      }
+
+      function hasRawStylusTouch(list) {
+        if (!list) return false;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].touchType === 'stylus') return true;
         }
         return false;
       }
 
+      function getDirectTouches(list) {
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+          const t = list[i];
+          if ((!t.touchType || t.touchType === 'direct') && !isPalmTouch(t)) out.push(t);
+        }
+        return out;
+      }
+
+      function hasStylusActivity(touchList, includeCooldown = false) {
+        if (state.activePointerType === 'pen') return true;
+        if (includeCooldown && (Date.now() - lastStylusTime < PALM_COOLDOWN_MS)) return true;
+        if (hasRawStylusTouch(touchList)) {
+          lastStylusTime = Date.now();
+          return true;
+        }
+        return false;
+      }
+
+      // Capture-phase touch guard: stops Safari/iPadOS from scrolling, zooming, showing
+      // Paste/Select/Format callout, or cancelling Apple Pencil strokes when a palm rests on screen.
       mainEl.addEventListener('touchstart', (e) => {
-        if (e.target.closest('.toolbar, .draw-toolbar-wrap, .popover, .ruler-overlay, .zoom-pill')) return;
-        if (hasStylusActivity(e.touches)) { twoF.active = false; twoF.cancelled = true; return; }
+        if (e.target.closest(DRAW_UI_EXCLUDE)) return;
+
+        // If any Apple Pencil touch is present (even before drawMode turns on), lock out native gestures immediately!
+        if (hasRawStylusTouch(e.touches)) {
+          lastStylusTime = Date.now();
+          e.preventDefault();
+          twoF.active = false;
+          twoF.cancelled = true;
+          try { window.getSelection()?.removeAllRanges(); } catch {}
+          return;
+        }
+
+        if (!state.drawMode) return;
+
+        // In Draw Mode, always block native text callout / long-press selection / native scroll on the paper!
+        if (isWritingToolActive() || state.activePointerType === 'pen' || state.isDrawing || state.activeStroke) {
+          e.preventDefault();
+        }
+
+        // Reject palm touches & any touch during active writing or short post-stroke cooldown
+        if (hasStylusActivity(e.touches, true)) {
+          twoF.active = false;
+          twoF.cancelled = true;
+          return;
+        }
+
         const directs = getDirectTouches(e.touches);
+        if (directs.length === 0) {
+          // Only palm touch(es) detected — prevent browser gesture completely!
+          e.preventDefault();
+          twoF.active = false;
+          twoF.cancelled = true;
+          return;
+        }
+
         if (directs.length === 1 && !twoF.active) {
           twoF = { active: true, mode: 'pending', maxFingers: 1, startTime: Date.now(), starts: new Map([[directs[0].identifier, { x: directs[0].clientX, y: directs[0].clientY }]]), startDist: 0, startMid: null, startZoom: state.zoom, startPanX: state.panX, startPanY: state.panY, startScrollTop: noteScroll.scrollTop, panStartX: directs[0].clientX, panStartY: directs[0].clientY, cancelled: false };
         } else if (twoF.active) {
@@ -6218,8 +6294,8 @@
           directs.forEach((t) => { if (!twoF.starts.has(t.identifier)) twoF.starts.set(t.identifier, { x: t.clientX, y: t.clientY }); });
           if (directs.length > 2) twoF.cancelled = true;
           if (directs.length === 2) {
-            // Cancel any tiny accidental stroke started by finger 1
-            if (state.activeStroke && state.activeStroke.points.length <= 4 && (Date.now() - twoF.startTime < 240)) {
+            // ONLY cancel a tiny accidental FINGER stroke (never cancel an Apple Pencil stroke!)
+            if (state.activeStroke && state.activePointerType === 'touch' && state.activeStroke.points.length <= 4 && (Date.now() - twoF.startTime < 240)) {
               state.activeStroke = null; state.isDrawing = false; state.activePointerId = null; state.activePointerType = ''; requestRender();
             }
             const rect = canvas.getBoundingClientRect();
@@ -6231,12 +6307,43 @@
             twoF.startPanY = state.panY;
           }
         }
-      }, { passive: true });
+      }, { capture: true, passive: false });
 
       mainEl.addEventListener('touchmove', (e) => {
-        if (!twoF.active || twoF.cancelled) return;
-        if (hasStylusActivity(e.touches)) { twoF.active = false; twoF.cancelled = true; return; }
+        if (e.target.closest(DRAW_UI_EXCLUDE)) return;
+
+        // Always block Safari scroll/callout when stylus is moving or in any writing tool
+        if (hasRawStylusTouch(e.touches)) {
+          lastStylusTime = Date.now();
+          e.preventDefault();
+          twoF.active = false;
+          twoF.cancelled = true;
+          return;
+        }
+        if (state.drawMode && isWritingToolActive() && !twoF.active) {
+          e.preventDefault();
+          return;
+        }
+
+        if (!twoF.active || twoF.cancelled) {
+          if (state.drawMode) e.preventDefault();
+          return;
+        }
+        if (hasStylusActivity(e.touches, true)) {
+          e.preventDefault();
+          twoF.active = false;
+          twoF.cancelled = true;
+          return;
+        }
+
         const directs = getDirectTouches(e.touches);
+        if (directs.length === 0) {
+          e.preventDefault();
+          twoF.active = false;
+          twoF.cancelled = true;
+          return;
+        }
+
         if (directs.length === 2 && twoF.startMid) {
           const rect = canvas.getBoundingClientRect();
           const curDist = Math.hypot(directs[1].clientX - directs[0].clientX, directs[1].clientY - directs[0].clientY);
@@ -6264,16 +6371,17 @@
             }
             updateZoomUI();
           }
-        } else if (directs.length === 1 && state.pencilOnly && state.drawMode) {
-          // Apple Pencil Only mode: 1 finger pans when zoomed OR scrolls vertically when at 100%,
-          // without ever letting native browser scroll cancel Apple Pencil writing!
+        } else if (directs.length === 1 && state.pencilOnly && state.drawMode && !state.isDrawing && !state.activeStroke) {
+          // Apple Pencil Only mode: 1 crisp fingertip pans when zoomed OR scrolls when at 100%,
+          // while palms & active/recent stylus strokes never scroll!
+          e.preventDefault();
           const t = directs[0];
           const st = twoF.starts.get(t.identifier);
           if (st) {
             const dx = t.clientX - st.x;
             const dy = t.clientY - st.y;
             const isZoomed = mainEl.classList.contains('is-zoomed');
-            if (twoF.mode === 'pending' && Math.hypot(dx, dy) > 8) {
+            if (twoF.mode === 'pending' && Math.hypot(dx, dy) > 10) {
               if (isZoomed) {
                 twoF.mode = 'pan1';
                 twoF.startPanX = state.panX;
@@ -6287,28 +6395,31 @@
               }
             }
             if (twoF.mode === 'pan1') {
-              e.preventDefault();
               state.panX = twoF.startPanX + (t.clientX - twoF.panStartX);
               state.panY = twoF.startPanY + (t.clientY - twoF.panStartY);
               updateZoomUI();
             } else if (twoF.mode === 'scroll1') {
-              e.preventDefault();
               noteScroll.scrollTop = Math.max(0, twoF.startScrollTop - (t.clientY - twoF.panStartY));
             }
           }
         } else if (twoF.mode === 'pending') {
+          if (state.drawMode) e.preventDefault();
           for (const t of directs) {
             const st = twoF.starts.get(t.identifier);
             if (st && Math.hypot(t.clientX - st.x, t.clientY - st.y) > 16) { twoF.cancelled = true; return; }
           }
         }
-      }, { passive: false });
+      }, { capture: true, passive: false });
 
       mainEl.addEventListener('touchend', (e) => {
+        if (hasRawStylusTouch(e.changedTouches)) {
+          lastStylusTime = Date.now();
+          if (state.drawMode && !e.target.closest(DRAW_UI_EXCLUDE)) e.preventDefault();
+        }
         if (!twoF.active) return;
         if (getDirectTouches(e.touches).length === 0) {
           const elapsed = Date.now() - twoF.startTime;
-          if (!twoF.cancelled && twoF.mode === 'pending' && twoF.maxFingers === 2 && elapsed < 360) {
+          if (!twoF.cancelled && !hasStylusActivity(e.touches, true) && twoF.mode === 'pending' && twoF.maxFingers === 2 && elapsed < 360) {
             e.preventDefault();
             performUndo();
           } else if (twoF.mode === 'pinch' && Math.abs(state.zoom - 1) < 0.06 && Math.abs(state.panX) < 30 && Math.abs(state.panY) < 30) {
@@ -6426,7 +6537,18 @@
       function setDrawMode(on) {
         const note = getActiveNote();
         if (on && (!note || note.deletedAt)) return;
-        if (on) { flushTextSnapshot(); state.activeTableCell = null; tableToolsBar.classList.remove('show'); }
+        if (on) {
+          flushTextSnapshot();
+          state.activeTableCell = null;
+          tableToolsBar.classList.remove('show');
+          // Disable contenteditable & clear selection so palm rests never summon Paste/Select/Format callout!
+          noteTitleInput.blur();
+          noteEditor.blur();
+          noteEditor.setAttribute('contenteditable', 'false');
+          try { window.getSelection()?.removeAllRanges(); } catch {}
+        } else {
+          noteEditor.setAttribute('contenteditable', (!note || !note.deletedAt) ? 'true' : 'false');
+        }
         state.drawMode = !!on;
         mainEl.classList.toggle('draw-mode', state.drawMode);
         penModeBtn.classList.toggle('active', state.drawMode);
