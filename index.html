@@ -271,15 +271,22 @@
     .text-layer { transform-origin: 0 0; will-change: transform; position: relative; z-index: 3; }
 
     .note-meta-bar { text-align: center; padding: 14px 20px 6px; font-size: 12px; color: var(--text-secondary); }
+    .note-title-input {
+      display: block; width: 100%; max-width: 820px; margin: 0 auto;
+      padding: 6px 34px 4px; border: none; background: transparent; outline: none;
+      font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.4px;
+      color: var(--text-primary); font-family: inherit;
+      user-select: text; -webkit-user-select: text;
+    }
+    .note-title-input::placeholder { color: var(--text-tertiary); font-weight: 600; }
+    .main.draw-mode .note-title-input { pointer-events: none; user-select: none; -webkit-user-select: none; }
+    .main.readonly .note-title-input { pointer-events: none; }
     .note-editor {
-      max-width: 820px; margin: 0 auto; padding: 8px 34px 280px; min-height: 70vh;
+      max-width: 820px; margin: 0 auto; padding: 6px 34px 280px; min-height: 70vh;
       outline: none; font-size: 17px; line-height: 1.55; color: var(--text-primary);
       user-select: text; -webkit-user-select: text; word-wrap: break-word; overflow-wrap: break-word;
     }
     .note-editor:empty::before { content: "Start typing or tap the pen icon to draw…"; color: var(--text-tertiary); pointer-events: none; }
-    .note-editor > div:first-child:not(.checklist-item):not(table),
-    .note-editor > h1:first-child,
-    .note-editor > p:first-child { font-size: 26px; font-weight: 700; line-height: 1.25; letter-spacing: -0.3px; margin-bottom: 6px; }
     .note-editor h1 { font-size: 26px; font-weight: 700; margin: 10px 0 4px; }
     .note-editor h2 { font-size: 21px; font-weight: 700; margin: 10px 0 4px; }
     .note-editor h3 { font-size: 18px; font-weight: 600; margin: 8px 0 3px; }
@@ -306,6 +313,14 @@
     #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; display: block; pointer-events: none; touch-action: auto; }
     .main.draw-mode #drawCanvas { pointer-events: auto; touch-action: none; cursor: crosshair; }
     .main.draw-mode.pencil-only #drawCanvas { touch-action: pan-y; }
+    .main.draw-mode.pencil-only.is-zoomed #drawCanvas { touch-action: none; }
+    .main:not(.draw-mode) .note-editor {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      -webkit-touch-callout: default !important;
+      touch-action: auto !important;
+      cursor: text;
+    }
     .main.draw-mode.tool-eraser #drawCanvas { cursor: cell; }
     .main.draw-mode.tool-select #drawCanvas { cursor: default; }
     .main.draw-mode .note-editor { user-select: none; -webkit-user-select: none; }
@@ -540,37 +555,53 @@
     #selectionBar.icon-bundle .ctx-btn.danger { color: var(--danger); }
     #selectionBar.icon-bundle .ctx-btn.danger:hover { background: rgba(255, 59, 48, 0.14); }
 
-    /* Horizontal Angle Snap Wheel */
-    .angle-wheel-row {
-      display: flex; align-items: center; gap: 7px;
-      margin: 2px 2px 6px; padding: 5px 6px;
-      background: var(--bg-hover); border-radius: 10px;
-    }
-    .angle-wheel-row.dim { opacity: 0.45; }
+    /* Inline Angle Snap Degree Selector */
     .angle-deg-btn {
-      min-width: 52px; height: 30px; padding: 0 7px;
+      min-width: 46px; height: 24px; padding: 0 7px;
       border: 0.5px solid var(--border);
       background: var(--bg-sidebar-card);
-      border-radius: 8px;
-      font-size: 12.5px; font-weight: 700;
+      border-radius: 7px;
+      font-size: 12px; font-weight: 700;
       color: var(--snap-blue);
       cursor: pointer; flex-shrink: 0;
       text-align: center;
       font-variant-numeric: tabular-nums;
       box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+      transition: opacity 0.15s, transform 0.08s;
     }
+    .angle-deg-btn.dim { opacity: 0.5; }
     .angle-deg-btn:active { transform: scale(0.95); }
-    .angle-wheel-wrap {
-      flex: 1; height: 30px; position: relative; overflow: hidden;
-      border-radius: 7px; cursor: ew-resize; touch-action: none;
-      background: var(--bg-sidebar-card);
+
+    /* Eraser Options Popover */
+    #eraserPopover { width: 236px; padding: 12px; }
+    .eraser-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .eraser-mode-btn {
+      border: 1px solid transparent; background: var(--bg-hover); border-radius: 10px;
+      padding: 8px 6px 7px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--text-primary);
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .eraser-mode-btn svg { width: 19px; height: 19px; }
+    .eraser-mode-btn.active { background: rgba(0, 122, 255, 0.14); border-color: rgba(0, 122, 255, 0.45); color: var(--snap-blue); }
+    .eraser-mode-hint { font-size: 11px; color: var(--text-secondary); text-align: center; margin: -4px 0 9px; }
+    .eraser-preview-box {
+      height: 58px; border-radius: 11px; margin-bottom: 10px;
+      background-image: linear-gradient(45deg, rgba(120,120,128,0.12) 25%, transparent 25%),
+                        linear-gradient(-45deg, rgba(120,120,128,0.12) 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, rgba(120,120,128,0.12) 75%),
+                        linear-gradient(-45deg, transparent 75%, rgba(120,120,128,0.12) 75%);
+      background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      display: flex; align-items: center; justify-content: center;
       border: 0.5px solid var(--border-light);
     }
-    #angleWheelCanvas { width: 100%; height: 100%; display: block; pointer-events: none; }
-    .angle-wheel-pointer {
-      position: absolute; left: 50%; top: 2px; bottom: 2px; width: 2px;
-      margin-left: -1px; background: var(--snap-blue); border-radius: 1px; pointer-events: none;
+    .eraser-preview-circle {
+      border-radius: 50%;
+      border: 1.75px solid var(--text-primary);
+      background: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+      transition: width 0.08s, height 0.08s;
     }
+    body.dark .eraser-preview-circle { background: rgba(255, 255, 255, 0.22); }
 
     /* Compact Select Mode Popover & Angle Mode Pill */
     #selectPopover { width: 206px; min-width: 206px; padding: 8px; }
@@ -912,7 +943,8 @@
           </div>
           <div class="text-layer" id="textLayer">
             <div class="note-meta-bar" id="noteMetaBar"></div>
-            <div class="note-editor" id="noteEditor" contenteditable="true" spellcheck="true" autocorrect="on"></div>
+            <input type="text" class="note-title-input" id="noteTitleInput" placeholder="Title" autocomplete="off" spellcheck="true" />
+            <div class="note-editor" id="noteEditor" contenteditable="true" inputmode="text" spellcheck="true" autocorrect="on"></div>
           </div>
         </div>
       </div>
@@ -1135,6 +1167,39 @@
     <input type="range" class="brush-slider" id="brushOpacitySlider" min="0.08" max="1" step="0.02" value="1" />
   </div>
 
+  <!-- Eraser Options Popover (Pixel / Object Mode + Size) -->
+  <div class="popover" id="eraserPopover" aria-label="Eraser options">
+    <div class="pop-title">Eraser</div>
+    <div class="eraser-mode-grid">
+      <button type="button" class="eraser-mode-btn active" data-emode="pixel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0l4.9 4.9c.8.8.8 2 0 2.8L12.5 19"/>
+        </svg>
+        Pixel
+      </button>
+      <button type="button" class="eraser-mode-btn" data-emode="object">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+        </svg>
+        Object
+      </button>
+    </div>
+    <div class="eraser-mode-hint" id="eraserModeHint">Erases ink &amp; fills precisely</div>
+    <div class="eraser-preview-box">
+      <div class="eraser-preview-circle" id="eraserPreviewCircle" style="width:18px;height:18px;"></div>
+    </div>
+    <div class="brush-size-presets" id="eraserPresets">
+      <button type="button" class="size-preset-btn" data-esize="8"><span class="size-preset-dot" style="width:6px;height:6px"></span></button>
+      <button type="button" class="size-preset-btn" data-esize="14"><span class="size-preset-dot" style="width:10px;height:10px"></span></button>
+      <button type="button" class="size-preset-btn active" data-esize="18"><span class="size-preset-dot" style="width:13px;height:13px"></span></button>
+      <button type="button" class="size-preset-btn" data-esize="30"><span class="size-preset-dot" style="width:17px;height:17px"></span></button>
+      <button type="button" class="size-preset-btn" data-esize="46"><span class="size-preset-dot" style="width:21px;height:21px"></span></button>
+    </div>
+    <div class="brush-slider-head"><span>Eraser Size</span><span id="eraserSizeVal">18 px</span></div>
+    <input type="range" class="brush-slider" id="eraserSizeSlider" min="4" max="64" step="1" value="18" style="margin-bottom:2px;" />
+  </div>
+
   <!-- Select Mode Popover (2nd tap on Select button) -->
   <div class="popover" id="selectPopover" aria-label="Selection mode">
     <div class="pop-title">Select Mode</div>
@@ -1272,36 +1337,13 @@
     <div class="pop-sep"></div>
 
     <!-- Minimal 1-line toggles -->
-    <div class="mini-toggle" id="vertexSnapRow">
-      <span class="mini-toggle-left">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3v7a6 6 0 0 0 12 0V3"/><line x1="6" y1="7" x2="10" y2="7"/><line x1="14" y1="7" x2="18" y2="7"/></svg>
-        Smart Snap
-      </span>
-      <button type="button" class="ios-switch on" id="vertexSnapSwitch" role="switch" aria-checked="true"></button>
-    </div>
-
     <div class="mini-toggle" id="angleSnapRow">
-      <span class="mini-toggle-left">
+      <span class="mini-toggle-left" style="gap:6px;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19h16"/><path d="M4 19L16 5"/></svg>
-        Angle Snap
+        <span>Angle Snap</span>
+        <button type="button" class="angle-deg-btn dim" id="angleDegBtn" title="Tap to type exact angle">15°</button>
       </span>
       <button type="button" class="ios-switch" id="angleSnapSwitch" role="switch" aria-checked="false"></button>
-    </div>
-
-    <div class="angle-wheel-row dim" id="angleWheelRow">
-      <button type="button" class="angle-deg-btn" id="angleDegBtn" title="Tap to type exact angle">15°</button>
-      <div class="angle-wheel-wrap" id="angleWheelWrap" title="Drag to adjust angle snap">
-        <canvas id="angleWheelCanvas" width="190" height="30"></canvas>
-        <div class="angle-wheel-pointer"></div>
-      </div>
-    </div>
-
-    <div class="mini-toggle" id="shapeFillRow">
-      <span class="mini-toggle-left">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 3 21 19 3 19" fill="rgba(0,122,255,0.22)"/></svg>
-        Fill Shape
-      </span>
-      <button type="button" class="ios-switch" id="shapeFillSwitch" role="switch" aria-checked="false"></button>
     </div>
 
     <div class="mini-toggle" id="autoLabelRow">
@@ -1495,6 +1537,9 @@
         angleSnap: false,
         angleSnapStep: 15,
         shapeFill: false,
+        eraserMode: 'pixel', // 'pixel' | 'object'
+        eraserSize: 18,
+        eraserCursorPt: null,
         showSnapDots: true,
         pencilOnly: false,
         color: '#1C1C1E',
@@ -1503,7 +1548,7 @@
         brushConfig: {
           pen: { size: 2.5, opacity: 1, label: 'Pen' },
           highlighter: { size: 14, opacity: 0.3, label: 'Marker' },
-          pencil: { size: 2.2, opacity: 0.65, label: 'Pencil' },
+          pencil: { size: 2.4, opacity: 0.72, label: 'Pencil' },
           bucket: { size: 12, opacity: 0.32, label: 'Fill Opacity' }
         },
         // Zoom & Pan (world coords)
@@ -1561,7 +1606,7 @@
       const undoBtn = $('undoBtn'), redoBtn = $('redoBtn'), penModeBtn = $('penModeBtn');
       const zoomPill = $('zoomPill'), zoomLabel = $('zoomLabel');
       const noteScroll = $('noteScroll'), paperStage = $('paperStage'), textLayer = $('textLayer');
-      const noteMetaBar = $('noteMetaBar'), noteEditor = $('noteEditor');
+      const noteMetaBar = $('noteMetaBar'), noteTitleInput = $('noteTitleInput'), noteEditor = $('noteEditor');
       const canvas = $('drawCanvas'), ctx = canvas.getContext('2d');
       const emptyState = $('emptyState'), emptyStateText = $('emptyStateText');
       const deletedNoticeBar = $('deletedNoticeBar'), tableToolsBar = $('tableToolsBar');
@@ -1671,7 +1716,9 @@
           if (typeof p.vertexSnap === 'boolean') state.vertexSnap = p.vertexSnap;
           if (typeof p.angleSnap === 'boolean') state.angleSnap = p.angleSnap;
           if (typeof p.angleSnapStep === 'number' && !isNaN(p.angleSnapStep)) state.angleSnapStep = clamp(p.angleSnapStep, 0.1, 180);
-          if (typeof p.shapeFill === 'boolean') state.shapeFill = p.shapeFill;
+          state.shapeFill = false;
+          if (p.eraserMode === 'pixel' || p.eraserMode === 'object') state.eraserMode = p.eraserMode;
+          if (typeof p.eraserSize === 'number' && !isNaN(p.eraserSize)) state.eraserSize = clamp(Math.round(p.eraserSize), 4, 64);
           if (typeof p.showSnapDots === 'boolean') state.showSnapDots = p.showSnapDots;
           if (typeof p.pencilOnly === 'boolean') state.pencilOnly = p.pencilOnly;
           if (typeof p.polygonSides === 'number') state.polygonSides = clamp(p.polygonSides, 3, 24);
@@ -1694,7 +1741,8 @@
           localStorage.setItem(PREF_KEY, JSON.stringify({
             darkMode: state.darkMode, vertexSnap: state.vertexSnap, angleSnap: state.angleSnap,
             angleSnapStep: state.angleSnapStep,
-            shapeFill: state.shapeFill, showSnapDots: state.showSnapDots, pencilOnly: state.pencilOnly,
+            eraserMode: state.eraserMode, eraserSize: state.eraserSize,
+            showSnapDots: state.showSnapDots, pencilOnly: state.pencilOnly,
             polygonSides: state.polygonSides, divideCount: state.divideCount, autoLabel: state.autoLabel,
             unit: state.unit, brushConfig: state.brushConfig
           }));
@@ -1743,9 +1791,11 @@
         const stCount = (note.strokes?.length || 0);
         const aCount = (note.angles?.length || 0);
         const hasDrawing = sCount + stCount + aCount > 0;
-        const title = lines[0] || (hasDrawing ? 'Geometry & Sketch Note' : 'New Note');
-        const snippet = lines.slice(1).join(' ') || (hasDrawing ? `${sCount} shapes, ${stCount} strokes${aCount ? `, ${aCount} angles` : ''}` : 'No additional text');
-        return { title, snippet, plain: text };
+        const explicitTitle = (note.title || '').trim();
+        const title = explicitTitle || lines[0] || (hasDrawing ? 'Geometry & Sketch Note' : 'New Note');
+        const snippetLines = explicitTitle ? lines : lines.slice(1);
+        const snippet = snippetLines.join(' ') || (hasDrawing ? `${sCount} shapes, ${stCount} strokes${aCount ? `, ${aCount} angles` : ''}` : 'No additional text');
+        return { title, snippet, plain: `${explicitTitle} ${text}`.trim() };
       }
 
       function formatFullDate(ts) {
@@ -1786,8 +1836,8 @@
         const hexId = uid('sh');
         return {
           id: uid('note'),
+          title: 'Welcome to Notes',
           bodyHtml:
-            `<div>Welcome to Notes</div>` +
             `<div class="checklist-item checked"><span class="check-circle" contenteditable="false"></span><span class="check-text">Tap <b>Pen</b> to draw · tap active brush again for <b>thickness &amp; opacity</b></span></div>` +
             `<div class="checklist-item"><span class="check-circle" contenteditable="false"></span><span class="check-text">Select a shape → <b>tap once</b> for icons · drag <b>corner arcs</b> to rotate</span></div>` +
             `<div class="checklist-item"><span class="check-circle" contenteditable="false"></span><span class="check-text"><b>Long-hold</b> a yellow corner &amp; drag to rotate around that pivot</span></div>` +
@@ -1828,6 +1878,7 @@
       function snapshotOf(note) {
         ensureNoteArrays(note);
         return {
+          title: note.title || '',
           bodyHtml: note.bodyHtml || '',
           strokes: deepClone(note.strokes),
           shapes: deepClone(note.shapes),
@@ -1894,6 +1945,7 @@
       }
 
       function applySnapshot(note, snap) {
+        note.title = snap.title !== undefined ? snap.title : (note.title || '');
         note.bodyHtml = snap.bodyHtml;
         note.strokes = deepClone(snap.strokes || []);
         note.shapes = deepClone(snap.shapes || []);
@@ -1901,6 +1953,7 @@
         note.points = deepClone(snap.points || []);
         note.fills = deepClone(snap.fills || []);
         note.paperStyle = snap.paperStyle || 'plain';
+        noteTitleInput.value = note.title || '';
         noteEditor.innerHTML = note.bodyHtml;
         lastCommittedHtml = note.bodyHtml;
         applyPaperStyle(note.paperStyle);
@@ -1922,10 +1975,13 @@
         const curr = noteEditor.innerHTML;
         if (curr !== lastCommittedHtml) {
           pushUndo(note, {
+            title: note.title || '',
             bodyHtml: lastCommittedHtml,
             strokes: deepClone(note.strokes || []),
             shapes: deepClone(note.shapes || []),
             angles: deepClone(note.angles || []),
+            points: deepClone(note.points || []),
+            fills: deepClone(note.fills || []),
             paperStyle: note.paperStyle || 'plain'
           });
           note.bodyHtml = curr;
@@ -1937,7 +1993,7 @@
          NOTES CRUD & BIN
          ============================================================ */
       function createNewNote() {
-        const note = { id: uid('note'), bodyHtml: '', paperStyle: 'plain', pinned: false, createdAt: Date.now(), updatedAt: Date.now(), deletedAt: null, strokes: [], shapes: [], angles: [] };
+        const note = { id: uid('note'), title: '', bodyHtml: '', paperStyle: 'plain', pinned: false, createdAt: Date.now(), updatedAt: Date.now(), deletedAt: null, strokes: [], shapes: [], angles: [], points: [], fills: [] };
         state.notes.unshift(note);
         state.viewMode = 'active';
         selectNote(note.id, true);
@@ -1948,7 +2004,7 @@
       function selectNote(id, focusEditor = false) {
         if (state.activeNoteId && state.activeNoteId !== id) {
           const prev = getActiveNote();
-          if (prev && !prev.deletedAt) { prev.bodyHtml = noteEditor.innerHTML; persistNote(prev); }
+          if (prev && !prev.deletedAt) { prev.title = noteTitleInput.value; prev.bodyHtml = noteEditor.innerHTML; persistNote(prev); }
         }
         clearDrafts();
         clearSelection();
@@ -1964,6 +2020,8 @@
           emptyStateText.textContent = state.viewMode === 'bin' ? 'No recently deleted notes' : 'Select a note or create a new one';
           $('emptyNewNoteBtn').style.display = state.viewMode === 'bin' ? 'none' : 'inline-flex';
           mainEl.classList.add('readonly');
+          noteTitleInput.disabled = true;
+          noteTitleInput.value = '';
           deletedNoticeBar.classList.remove('show');
           updateUndoRedoButtons(); renderSidebar(); requestRender();
           return;
@@ -1973,22 +2031,40 @@
         emptyState.classList.remove('show');
         const isDel = !!note.deletedAt;
         mainEl.classList.toggle('readonly', isDel);
+        noteTitleInput.disabled = isDel;
         deletedNoticeBar.classList.toggle('show', isDel);
         if (isDel && state.drawMode) setDrawMode(false);
 
         noteMetaBar.textContent = formatFullDate(note.updatedAt || note.createdAt);
+        noteTitleInput.value = note.title || '';
         noteEditor.innerHTML = note.bodyHtml || '';
         lastCommittedHtml = noteEditor.innerHTML;
         applyPaperStyle(note.paperStyle || 'plain');
         noteScroll.scrollTop = 0;
 
         updateUndoRedoButtons(); renderSidebar(); syncCanvasSize(); requestRender();
-        if (focusEditor && !isDel) { setDrawMode(false); setTimeout(() => noteEditor.focus(), 40); }
+        if (focusEditor && !isDel) { setDrawMode(false); setTimeout(() => noteTitleInput.focus(), 40); }
+      }
+
+      function renameNote(id) {
+        const note = state.notes.find((n) => n.id === id);
+        if (!note || note.deletedAt) return;
+        const current = (note.title || '').trim() || extractTitleAndSnippet(note).title;
+        const next = prompt('Rename note:', current);
+        if (next === null) return;
+        note.title = next.trim();
+        note.updatedAt = Date.now();
+        if (state.activeNoteId === note.id) noteTitleInput.value = note.title;
+        persistNote(note);
+        renderSidebar();
+        showToast('Note renamed');
       }
 
       function moveToBin(id) {
         const note = state.notes.find((n) => n.id === id);
         if (!note || note.deletedAt) return;
+        const { title } = extractTitleAndSnippet(note);
+        if (!confirm(`Delete "${title}"? It will be moved to Recently Deleted.`)) return;
         note.deletedAt = Date.now(); note.pinned = false; persistNote(note); showToast('Moved to Recently Deleted');
         if (state.activeNoteId === id) {
           const next = getSortedFilteredNotes('active')[0];
@@ -2117,7 +2193,8 @@
                     ${isBin
                       ? `<button class="mini-action-btn restore" data-action="restore" title="Restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
                          <button class="mini-action-btn danger" data-action="perm-delete" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>`
-                      : `<button class="mini-action-btn danger" data-action="trash" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>`}
+                      : `<button class="mini-action-btn" data-action="rename" title="Rename"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+                         <button class="mini-action-btn danger" data-action="trash" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>`}
                   </div>
                 </div>
               </div>
@@ -2129,7 +2206,8 @@
               const btn = e.target.closest('[data-action]');
               if (btn) {
                 e.stopPropagation();
-                if (btn.dataset.action === 'trash') moveToBin(note.id);
+                if (btn.dataset.action === 'rename') renameNote(note.id);
+                else if (btn.dataset.action === 'trash') moveToBin(note.id);
                 else if (btn.dataset.action === 'restore') restoreNote(note.id);
                 else if (btn.dataset.action === 'perm-delete' && confirm('Delete permanently?')) permanentlyDeleteNote(note.id);
                 return;
@@ -2744,7 +2822,7 @@
           return { x: a.x, y: a.y, snapped: false, kind: null, ref: null };
         }
 
-        // Priority 1: Vertices / Centers / Midpoints
+        // Priority 1: Vertices / Intersections / Centers / Midpoints
         const candidates = getAllSnapPoints(note, opts.includeDraft !== false, opts.excludeShapeId || null);
         let best = null, bestScore = Infinity;
         for (const v of candidates) {
@@ -2756,38 +2834,81 @@
           }
         }
         if (best) {
+          // Detect ambiguous tangent/intersection spots (like circle top touching square edge BC!)
+          let hostInfo = null;
+          if (note?.shapes) {
+            const nearCircles = [];
+            const nearEdges = [];
+            note.shapes.forEach((sh) => {
+              if (sh.id === opts.excludeShapeId) return;
+              if (sh.kind === 'circle') {
+                if (Math.abs(dist(best, { x: sh.cx, y: sh.cy }) - sh.r) <= 4.5) nearCircles.push(sh);
+              } else if (sh.kind === 'line') {
+                const cp = closestPointOnSegment(best, { x: sh.x1, y: sh.y1 }, { x: sh.x2, y: sh.y2 });
+                if (cp.d <= 4.5) nearEdges.push({ sh, edgeIdx: 0, a: { x: sh.x1, y: sh.y1 }, b: { x: sh.x2, y: sh.y2 } });
+              } else if (sh.points && sh.points.length >= 2) {
+                const cnt = sh.closed ? sh.points.length : sh.points.length - 1;
+                for (let i = 0; i < cnt; i++) {
+                  const a = sh.points[i], b = sh.points[(i + 1) % sh.points.length];
+                  if (closestPointOnSegment(best, a, b).d <= 4.5) nearEdges.push({ sh, edgeIdx: i, a, b });
+                }
+              }
+            });
+
+            if (nearCircles.length > 0 && nearEdges.length > 0) {
+              // Smart intent disambiguation using pointer position relative to circle + start anchor!
+              const cir = nearCircles[0];
+              const edge = nearEdges[0];
+              const rawInsideCircle = dist(rawPt, { x: cir.cx, y: cir.cy }) <= cir.r + 1.5;
+              const startedAtCircleCenter = opts.angleAnchor && dist(opts.angleAnchor, { x: cir.cx, y: cir.cy }) <= 8;
+              const rawOffEdgeSide = closestPointOnSegment(rawPt, edge.a, edge.b).d;
+              const rawOffCircle = Math.abs(dist(rawPt, { x: cir.cx, y: cir.cy }) - cir.r);
+              // Prefer CIRCLE if line started at its center OR cursor leans into the circle arc!
+              const pickCircle = (startedAtCircleCenter && rawOffEdgeSide > 4 / state.zoom ? rawInsideCircle || rawOffCircle <= rawOffEdgeSide + 4 : rawInsideCircle && rawOffCircle < rawOffEdgeSide + 2);
+              if (pickCircle) {
+                hostInfo = { hostShapeId: cir.id, hostType: 'circle', hostLabel: 'CIRCLE' };
+              } else {
+                hostInfo = { hostShapeId: edge.sh.id, hostType: 'edge', edgeIdx: edge.edgeIdx, hostLabel: 'EDGE' };
+              }
+            } else if (nearCircles.length === 1 && best.kind !== 'center') {
+              hostInfo = { hostShapeId: nearCircles[0].id, hostType: 'circle', hostLabel: 'CIRCLE' };
+            } else if (nearEdges.length === 1 && best.kind === 'intersect') {
+              hostInfo = { hostShapeId: nearEdges[0].sh.id, hostType: 'edge', edgeIdx: nearEdges[0].edgeIdx, hostLabel: 'EDGE' };
+            }
+          }
           return {
             x: best.x, y: best.y, snapped: true,
             kind: (opts.allowClose && state.customPolyPoints.length >= 3 && best.kind === 'first') ? 'close' : best.kind,
-            ref: best.ref || null
+            ref: best.ref || null,
+            ...(hostInfo || {})
           };
         }
 
-        // Priority 2: On-edge / Circle boundary snap
+        // Priority 2: On-edge / Circle boundary snap (with target host highlight!)
         if (note?.shapes) {
           let edgeBest = null, edgeD = Math.min(snapR * 0.72, 16 / state.zoom);
           for (const sh of note.shapes) {
             if (sh.id === opts.excludeShapeId) continue;
             if (sh.kind === 'line') {
               const cp = closestPointOnSegment(rawPt, { x: sh.x1, y: sh.y1 }, { x: sh.x2, y: sh.y2 });
-              if (cp.d < edgeD) { edgeD = cp.d; edgeBest = { x: cp.x, y: cp.y, kind: 'edge' }; }
+              if (cp.d < edgeD) { edgeD = cp.d; edgeBest = { x: cp.x, y: cp.y, kind: 'edge', hostShapeId: sh.id, hostType: 'edge', edgeIdx: 0, hostLabel: 'LINE' }; }
             } else if (sh.kind === 'circle') {
               const dToCenter = dist(rawPt, { x: sh.cx, y: sh.cy });
               const dToEdge = Math.abs(dToCenter - sh.r);
               if (dToEdge < edgeD && dToCenter > 1) {
                 const ang = Math.atan2(rawPt.y - sh.cy, rawPt.x - sh.cx);
                 edgeD = dToEdge;
-                edgeBest = { x: sh.cx + Math.cos(ang) * sh.r, y: sh.cy + Math.sin(ang) * sh.r, kind: 'edge' };
+                edgeBest = { x: sh.cx + Math.cos(ang) * sh.r, y: sh.cy + Math.sin(ang) * sh.r, kind: 'edge', hostShapeId: sh.id, hostType: 'circle', hostLabel: 'CIRCLE' };
               }
             } else if (sh.points && sh.points.length >= 2) {
               const count = sh.closed ? sh.points.length : sh.points.length - 1;
               for (let i = 0; i < count; i++) {
                 const cp = closestPointOnSegment(rawPt, sh.points[i], sh.points[(i + 1) % sh.points.length]);
-                if (cp.d < edgeD) { edgeD = cp.d; edgeBest = { x: cp.x, y: cp.y, kind: 'edge' }; }
+                if (cp.d < edgeD) { edgeD = cp.d; edgeBest = { x: cp.x, y: cp.y, kind: 'edge', hostShapeId: sh.id, hostType: 'edge', edgeIdx: i, hostLabel: 'EDGE' }; }
               }
             }
           }
-          if (edgeBest) return { x: edgeBest.x, y: edgeBest.y, snapped: true, kind: 'edge', ref: null };
+          if (edgeBest) return { ...edgeBest, snapped: true, ref: null };
         }
 
         const angled = opts.angleAnchor ? applyAngleSnap(opts.angleAnchor, rawPt) : rawPt;
@@ -2852,30 +2973,96 @@
         const pts = s.points;
         if (!pts || !pts.length) return;
         c.save();
+        const isPencil = s.tool === 'pencil';
+        const isPen = s.tool === 'pen';
         c.lineCap = s.tool === 'highlighter' ? 'butt' : 'round';
         c.lineJoin = 'round';
         c.strokeStyle = s.color;
         c.fillStyle = s.color;
-        c.globalAlpha = s.alpha !== undefined ? s.alpha : (s.tool === 'highlighter' ? 0.3 : s.tool === 'pencil' ? 0.65 : 1);
-        c.lineWidth = s.size || 2.5;
-        if (s.tool === 'pencil') c.setLineDash([0.8, 0.45]);
+        const baseAlpha = s.alpha !== undefined ? s.alpha : (s.tool === 'highlighter' ? 0.3 : isPencil ? 0.72 : 1);
+        c.globalAlpha = baseAlpha;
+        const baseW = s.size || 2.5;
+        c.lineWidth = baseW;
 
-        if (pts.length === 1) {
-          c.beginPath(); c.arc(pts[0].x, pts[0].y, c.lineWidth / 2, 0, Math.PI * 2); c.fill(); c.restore(); return;
-        }
-        if (s.tool === 'pen' && pts.some((p) => p.p && p.p !== 0.5 && p.p > 0)) {
-          for (let i = 1; i < pts.length; i++) {
-            const pr = pts[i].p || 0.5;
-            c.lineWidth = Math.max(0.7, (s.size || 2.5) * (0.45 + pr * 1.1));
-            c.beginPath(); c.moveTo(pts[i - 1].x, pts[i - 1].y); c.lineTo(pts[i].x, pts[i].y); c.stroke();
-          }
-        } else {
-          c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
+        const traceSmoothPath = () => {
+          c.beginPath();
+          c.moveTo(pts[0].x, pts[0].y);
           for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+            const mx = (pts[i].x + pts[i + 1].x) / 2;
+            const my = (pts[i].y + pts[i + 1].y) / 2;
             c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
           }
-          c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          const last = pts[pts.length - 1];
+          c.lineTo(last.x, last.y);
+        };
+
+        if (pts.length === 1) {
+          c.beginPath(); c.arc(pts[0].x, pts[0].y, baseW / 2, 0, Math.PI * 2); c.fill(); c.restore(); return;
+        }
+        if (pts.length === 2) {
+          if (isPencil) {
+            // Subtle velvety graphite edge halo (no harsh dashes!)
+            c.globalAlpha = baseAlpha * 0.16;
+            c.lineWidth = baseW * 1.38;
+            c.beginPath(); c.moveTo(pts[0].x, pts[0].y); c.lineTo(pts[1].x, pts[1].y); c.stroke();
+            c.globalAlpha = baseAlpha;
+            c.lineWidth = baseW;
+          }
+          c.beginPath(); c.moveTo(pts[0].x, pts[0].y); c.lineTo(pts[1].x, pts[1].y); c.stroke(); c.restore(); return;
+        }
+
+        const hasPressure = (isPen || isPencil) && pts.some((p) => typeof p.p === 'number' && p.p > 0 && Math.abs(p.p - 0.5) > 0.05);
+        if (hasPressure) {
+          // Smooth quadratic Bezier sub-curves with smoothed Apple Pencil pressure
+          const pMin = isPencil ? 0.62 : 0.45;
+          const pScale = isPencil ? 0.68 : 1.05;
+          const widthFor = (p) => Math.max(0.75, baseW * (pMin + p * pScale));
+
+          if (isPencil) {
+            // Soft graphite outer pass on single unified curve (zero overlap banding!)
+            c.globalAlpha = baseAlpha * 0.15;
+            c.lineWidth = baseW * 1.36;
+            traceSmoothPath();
+            c.stroke();
+            c.globalAlpha = baseAlpha;
+          }
+
+          let prevMx = (pts[0].x + pts[1].x) / 2;
+          let prevMy = (pts[0].y + pts[1].y) / 2;
+          let smoothP = typeof pts[0].p === 'number' && pts[0].p > 0 ? pts[0].p : 0.5;
+          const easeOld = isPencil ? 0.72 : 0.65;
+          const easeNew = 1 - easeOld;
+
+          c.lineWidth = widthFor(smoothP);
+          c.beginPath(); c.moveTo(pts[0].x, pts[0].y); c.lineTo(prevMx, prevMy); c.stroke();
+          for (let i = 1; i < pts.length - 1; i++) {
+            const p = pts[i];
+            const nxt = pts[i + 1];
+            const mx = (p.x + nxt.x) / 2;
+            const my = (p.y + nxt.y) / 2;
+            const targetP = typeof p.p === 'number' && p.p > 0 ? p.p : 0.5;
+            smoothP = smoothP * easeOld + targetP * easeNew;
+            c.lineWidth = widthFor(smoothP);
+            c.beginPath();
+            c.moveTo(prevMx, prevMy);
+            c.quadraticCurveTo(p.x, p.y, mx, my);
+            c.stroke();
+            prevMx = mx; prevMy = my;
+          }
+          const last = pts[pts.length - 1];
+          c.lineWidth = widthFor(smoothP);
+          c.beginPath(); c.moveTo(prevMx, prevMy); c.lineTo(last.x, last.y); c.stroke();
+        } else {
+          // Single continuous smooth quadratic Bezier path (clean Apple Notes look!)
+          if (isPencil) {
+            c.globalAlpha = baseAlpha * 0.16;
+            c.lineWidth = baseW * 1.38;
+            traceSmoothPath();
+            c.stroke();
+            c.globalAlpha = baseAlpha;
+            c.lineWidth = baseW;
+          }
+          traceSmoothPath();
           c.stroke();
         }
         c.restore();
@@ -3090,12 +3277,38 @@
         c.restore();
       }
 
-      function drawSnapIndicator(c, pt, kind, invZ = 1) {
+      function drawSnapIndicator(c, pt, kind, invZ = 1, note = null) {
+        const isCircleHost = pt && pt.hostType === 'circle';
         const col = kind === 'close' ? (state.darkMode ? '#30D158' : '#34C759')
+                  : isCircleHost     ? '#34C759'
                   : kind === 'mid'   ? (state.darkMode ? '#BF5AF2' : '#AF52DE')
                   : kind === 'intersect' ? '#FF3B30'
                   : (state.darkMode ? '#0A84FF' : '#007AFF');
-        const label = kind === 'close' ? 'CLOSE' : kind === 'center' ? 'CENTER' : kind === 'mid' ? 'MID' : kind === 'intersect' ? 'INT' : kind === 'edge' ? 'EDGE' : 'SNAP';
+        const baseLabel = kind === 'close' ? 'CLOSE' : kind === 'center' ? 'CENTER' : kind === 'mid' ? 'MID' : kind === 'intersect' ? 'INT' : kind === 'edge' ? 'EDGE' : 'SNAP';
+        const label = pt?.hostLabel ? `${baseLabel} · ${pt.hostLabel}` : baseLabel;
+
+        // Glow-highlight the EXACT host circle or straight edge BEFORE user releases!
+        const activeNote = note || getActiveNote();
+        if (pt?.hostShapeId && activeNote?.shapes) {
+          const hs = activeNote.shapes.find((s) => s.id === pt.hostShapeId);
+          if (hs) {
+            c.save();
+            c.strokeStyle = hexToRgba(col, 0.55);
+            c.lineWidth = 4.5 * invZ;
+            c.lineCap = 'round';
+            if (hs.kind === 'circle') {
+              c.beginPath(); c.arc(hs.cx, hs.cy, hs.r, 0, Math.PI * 2); c.stroke();
+            } else if (hs.kind === 'line') {
+              c.beginPath(); c.moveTo(hs.x1, hs.y1); c.lineTo(hs.x2, hs.y2); c.stroke();
+            } else if (hs.points && typeof pt.edgeIdx === 'number') {
+              const a = hs.points[pt.edgeIdx];
+              const b = hs.points[(pt.edgeIdx + 1) % hs.points.length];
+              if (a && b) { c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+            }
+            c.restore();
+          }
+        }
+
         c.save();
         c.fillStyle = hexToRgba(col, 0.18);
         c.beginPath(); c.arc(pt.x, pt.y, 12 * invZ, 0, Math.PI * 2); c.fill();
@@ -3521,6 +3734,21 @@
           drawSnapIndicator(ctx, state.activeSnapTarget.pt, state.activeSnapTarget.kind, invZ);
         }
 
+        // Circular Eraser Cursor Preview
+        if (state.drawMode && state.tool === 'eraser' && state.eraserCursorPt) {
+          const er = (state.eraserSize / 2) * invZ;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(state.eraserCursorPt.x, state.eraserCursorPt.y, er, 0, Math.PI * 2);
+          ctx.fillStyle = state.eraserMode === 'pixel' ? 'rgba(255,255,255,0.45)' : 'rgba(255,59,48,0.14)';
+          ctx.strokeStyle = state.eraserMode === 'pixel' ? (state.darkMode ? '#FFFFFF' : '#1C1C1E') : '#FF3B30';
+          ctx.lineWidth = 1.6 * invZ;
+          if (state.eraserMode === 'object') ctx.setLineDash([4 * invZ, 3 * invZ]);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
         ctx.restore();
       }
 
@@ -3632,7 +3860,36 @@
         return minX === Infinity ? null : { minX, minY, maxX, maxY };
       }
 
+      function fillBelongsToSelection(fill, note) {
+        if (!fill?.seedPt) return false;
+        const sp = fill.seedPt;
+        for (const sh of (note.shapes || [])) {
+          if (!state.selection.shapeIds.has(sh.id)) continue;
+          if (sh.kind === 'circle') {
+            if (dist(sp, { x: sh.cx, y: sh.cy }) <= sh.r + 2) return true;
+          } else if (sh.points && sh.closed && sh.points.length >= 3) {
+            if (pointInPoly(sp, sh.points)) return true;
+          }
+        }
+        return false;
+      }
+
+      function fillBelongsToShape(fill, sh) {
+        if (!fill?.seedPt || !sh) return false;
+        const sp = fill.seedPt;
+        if (sh.kind === 'circle') return dist(sp, { x: sh.cx, y: sh.cy }) <= sh.r + 2;
+        if (sh.points && sh.closed && sh.points.length >= 3) return pointInPoly(sp, sh.points);
+        return false;
+      }
+
       function translateSelection(note, dx, dy) {
+        // Move matching fills BEFORE moving shapes so containment test matches pre-move coords!
+        (note.fills || []).forEach((f) => {
+          if (fillBelongsToSelection(f, note)) {
+            f.x += dx; f.y += dy;
+            if (f.seedPt) { f.seedPt.x += dx; f.seedPt.y += dy; }
+          }
+        });
         note.strokes.forEach((s) => { if (state.selection.strokeIds.has(s.id)) s.points.forEach((p) => { p.x += dx; p.y += dy; }); });
         note.shapes.forEach((sh) => {
           if (!state.selection.shapeIds.has(sh.id)) return;
@@ -3652,6 +3909,16 @@
       function transformPointByFn(p, fn) { const n = fn(p.x, p.y); p.x = r1(n.x); p.y = r1(n.y); }
 
       function transformSelection(note, fn) {
+        (note.fills || []).forEach((f) => {
+          if (fillBelongsToSelection(f, note)) {
+            const ns = fn(f.seedPt.x, f.seedPt.y);
+            f.seedPt = { x: r1(ns.x), y: r1(ns.y) };
+            // Also move box preview smoothly until recomputeFillRegions runs on release
+            const p1 = fn(f.x, f.y), p2 = fn(f.x + f.w, f.y + f.h);
+            f.x = Math.min(p1.x, p2.x); f.y = Math.min(p1.y, p2.y);
+            f.w = Math.max(2, Math.abs(p2.x - p1.x)); f.h = Math.max(2, Math.abs(p2.y - p1.y));
+          }
+        });
         note.strokes.forEach((s) => { if (state.selection.strokeIds.has(s.id)) s.points.forEach((p) => transformPointByFn(p, fn)); });
         note.shapes.forEach((sh) => {
           if (!state.selection.shapeIds.has(sh.id)) return;
@@ -3810,14 +4077,169 @@
       }
 
       /* ============================================================
-         ERASER
+         ERASER (PIXEL DEFAULT + OBJECT MODE + ADJUSTABLE SIZE)
          ============================================================ */
+      function clipStrokeOutsideCircle(stroke, center, radius) {
+        const pts = stroke.points || [];
+        if (!pts.length) return { changed: false, parts: [] };
+        const effR = radius + Math.max(0.5, (stroke.size || 2) * 0.35);
+        const effR2 = effR * effR;
+        const dist2 = (p) => (p.x - center.x) ** 2 + (p.y - center.y) ** 2;
+
+        if (pts.length === 1) {
+          if (dist2(pts[0]) <= effR2) return { changed: true, parts: [] };
+          return { changed: false, parts: [stroke] };
+        }
+
+        // Fast bbox reject
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          if (p.x < minX) minX = p.x; if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x; if (p.y > maxY) maxY = p.y;
+        }
+        if (center.x + effR < minX || center.x - effR > maxX || center.y + effR < minY || center.y - effR > maxY) {
+          return { changed: false, parts: [stroke] };
+        }
+
+        const lerpPt = (a, b, t) => ({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          p: (typeof a.p === 'number' ? a.p : 0.5) + ((typeof b.p === 'number' ? b.p : 0.5) - (typeof a.p === 'number' ? a.p : 0.5)) * t
+        });
+
+        const parts = [];
+        let curr = [];
+        let changed = false;
+        const flush = () => {
+          if (curr.length >= 2 || (curr.length === 1 && pts.length === 1)) {
+            parts.push(curr);
+          }
+          curr = [];
+        };
+
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const aIn = dist2(a) <= effR2;
+          const bIn = dist2(b) <= effR2;
+          if (aIn && bIn) {
+            changed = true;
+            flush();
+            continue;
+          }
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const fx = a.x - center.x, fy = a.y - center.y;
+          const A = dx * dx + dy * dy;
+          if (A < 1e-6) {
+            if (!aIn) {
+              if (!curr.length) curr.push({ ...a });
+            } else { changed = true; flush(); }
+            continue;
+          }
+          const B = 2 * (fx * dx + fy * dy);
+          const C = fx * fx + fy * fy - effR2;
+          const disc = B * B - 4 * A * C;
+
+          if (disc <= 0) {
+            // Segment completely outside circle
+            if (!curr.length) curr.push({ ...a });
+            curr.push({ ...b });
+            continue;
+          }
+          const sqrtD = Math.sqrt(disc);
+          const t1 = clamp((-B - sqrtD) / (2 * A), 0, 1);
+          const t2 = clamp((-B + sqrtD) / (2 * A), 0, 1);
+
+          if (!aIn && !bIn) {
+            // Check if segment actually crosses through the circle
+            const rawT1 = (-B - sqrtD) / (2 * A);
+            const rawT2 = (-B + sqrtD) / (2 * A);
+            if (rawT1 > 0 && rawT2 < 1 && rawT2 > rawT1) {
+              changed = true;
+              if (!curr.length) curr.push({ ...a });
+              curr.push(lerpPt(a, b, t1));
+              flush();
+              curr.push(lerpPt(a, b, t2));
+              curr.push({ ...b });
+            } else {
+              if (!curr.length) curr.push({ ...a });
+              curr.push({ ...b });
+            }
+          } else if (!aIn && bIn) {
+            changed = true;
+            if (!curr.length) curr.push({ ...a });
+            curr.push(lerpPt(a, b, t1));
+            flush();
+          } else if (aIn && !bIn) {
+            changed = true;
+            flush();
+            curr.push(lerpPt(a, b, t2));
+            curr.push({ ...b });
+          }
+        }
+        flush();
+
+        if (!changed) return { changed: false, parts: [stroke] };
+        const resultStrokes = parts.map((pArr) => ({
+          ...stroke,
+          id: uid('st'),
+          points: pArr
+        }));
+        return { changed: true, parts: resultStrokes };
+      }
+
+      function pixelEraseFillAt(pt, radius, fill) {
+        if (!fill || fill.w <= 0 || fill.h <= 0) return false;
+        if (pt.x + radius < fill.x || pt.x - radius > fill.x + fill.w || pt.y + radius < fill.y || pt.y - radius > fill.y + fill.h) return false;
+        const img = fillImgCache.get(fill.id);
+        if (!img || !img.complete || !img.naturalWidth) return false;
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const gc = c.getContext('2d');
+        gc.drawImage(img, 0, 0);
+        const sx = c.width / fill.w;
+        const sy = c.height / fill.h;
+        const px = (pt.x - fill.x) * sx;
+        const py = (pt.y - fill.y) * sy;
+        const pr = Math.max(1, radius * Math.max(sx, sy));
+        gc.globalCompositeOperation = 'destination-out';
+        gc.beginPath();
+        gc.arc(px, py, pr, 0, Math.PI * 2);
+        gc.fill();
+        fill.dataUrl = c.toDataURL('image/png');
+        fill.manualEdited = true;
+        fillImgCache.delete(fill.id);
+        return true;
+      }
+
       function eraseAt(pt, note) {
-        const tol = 14 / state.zoom;
+        const radius = (state.eraserSize / 2) / state.zoom;
         let hit = false;
+
+        if (state.eraserMode === 'pixel') {
+          // True Pixel Eraser: split/clip freehand strokes & punch holes in fills; preserve vector shapes!
+          const nextStrokes = [];
+          (note.strokes || []).forEach((s) => {
+            const res = clipStrokeOutsideCircle(s, pt, radius);
+            if (res.changed) hit = true;
+            res.parts.forEach((p) => nextStrokes.push(p));
+          });
+          note.strokes = nextStrokes;
+
+          (note.fills || []).forEach((f) => {
+            if (pixelEraseFillAt(pt, radius, f)) hit = true;
+          });
+
+          if (hit) requestRender();
+          return hit;
+        }
+
+        // Object Eraser: remove whole touched stroke, shape, angle, marker, or fill
+        const tol = Math.max(10 / state.zoom, radius);
         note.strokes = note.strokes.filter((s) => {
           const pts = s.points || [];
-          const t = tol + (s.size || 2) * 0.6;
+          const t = tol + (s.size || 2) * 0.5;
           if (pts.length === 1 && dist(pt, pts[0]) <= t) { hit = true; return false; }
           for (let i = 1; i < pts.length; i++) if (closestPointOnSegment(pt, pts[i - 1], pts[i]).d <= t) { hit = true; return false; }
           return true;
@@ -3897,9 +4319,9 @@
 
       function recomputeFillRegions(note) {
         if (!note?.fills?.length) return;
-        const oldFills = note.fills.filter((f) => f.seedPt);
+        const oldFills = note.fills.filter((f) => f.seedPt && !f.manualEdited);
         if (!oldFills.length) return;
-        const kept = note.fills.filter((f) => !f.seedPt);
+        const kept = note.fills.filter((f) => !f.seedPt || f.manualEdited);
 
         // Compute combined bounds of all shapes once
         if (!note.shapes?.length) { note.fills = []; fillImgCache.clear(); return; }
@@ -4211,6 +4633,12 @@
       function handlePointerDown(e) {
         const note = getActiveNote();
         if (!note || note.deletedAt || !state.drawMode) return;
+        // First tap/click (finger or Apple Pencil) closes any open menu (e.g. Shapes) first without drawing!
+        if (POPOVERS.some((id) => $(id)?.classList.contains('show'))) {
+          closeAllPopovers();
+          e.preventDefault();
+          return;
+        }
         if (state.pencilOnly && e.pointerType === 'touch') return;
         if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
         if (state.activePointerId !== null && state.activePointerId !== e.pointerId) return;
@@ -4230,8 +4658,10 @@
 
         if (state.tool === 'eraser') {
           state.isDrawing = true;
+          state.eraserCursorPt = { x: rawPt.x, y: rawPt.y };
           eraserSnapshotPending = snapshotOf(note);
           if (eraseAt(rawPt, note)) { pushUndo(note, eraserSnapshotPending); eraserSnapshotPending = null; }
+          requestRender();
           return;
         }
 
@@ -4569,6 +4999,7 @@
               origAnchor: { x: anchorPt.x, y: anchorPt.y },
               startSnap: state.selDrag.startSnap,
               baseShape: deepClone(note.shapes.find((s) => s.id === shapeId)),
+              baseFills: deepClone(note.fills || []),
               hasMoved: false
             };
             showToast('Anchor Move — drag to snap onto another point');
@@ -4592,6 +5023,7 @@
           anchor: { x: d.anchor.x, y: d.anchor.y },
           startSnap: d.startSnap,
           baseShape: deepClone(sh),
+          baseFills: deepClone(note.fills || []),
           baseObb: state.obb ? deepClone(state.obb) : null,
           startAng: null,
           hasRotated: false
@@ -4618,7 +5050,7 @@
               state.liveRotateDeg = 0;
               state.selDrag = {
                 shapeId: sh.id, anchor: { x: armed.anchor.x, y: armed.anchor.y },
-                startSnap: snapshotOf(note), baseShape: deepClone(sh),
+                startSnap: snapshotOf(note), baseShape: deepClone(sh), baseFills: deepClone(note.fills || []),
                 baseObb: state.obb ? deepClone(state.obb) : null, startAng: null, hasRotated: false
               };
             } else {
@@ -4626,7 +5058,7 @@
               state.selDrag = {
                 shapeId: sh.id, anchor: { x: armed.anchor.x, y: armed.anchor.y },
                 origAnchor: { x: armed.anchor.x, y: armed.anchor.y },
-                startSnap: snapshotOf(note), baseShape: deepClone(sh), hasMoved: false
+                startSnap: snapshotOf(note), baseShape: deepClone(sh), baseFills: deepClone(note.fills || []), hasMoved: false
               };
             }
             requestRender();
@@ -4706,7 +5138,7 @@
                 cx, cy,
                 startAng: Math.atan2(rawPt.y - cy, rawPt.x - cx),
                 startSnap: snapshotOf(note),
-                baseNote: deepClone({ strokes: note.strokes, shapes: note.shapes, angles: note.angles })
+                baseNote: deepClone({ strokes: note.strokes, shapes: note.shapes, angles: note.angles, fills: note.fills || [] })
               };
               updateSelectionBar();
               requestRender();
@@ -4745,7 +5177,7 @@
                   cx, cy,
                   startAng: Math.atan2(rawPt.y - cy, rawPt.x - cx),
                   startSnap: snapshotOf(note),
-                  baseNote: deepClone({ strokes: note.strokes, shapes: note.shapes, angles: note.angles })
+                  baseNote: deepClone({ strokes: note.strokes, shapes: note.shapes, angles: note.angles, fills: note.fills || [] })
                 };
                 updateSelectionBar();
                 requestRender();
@@ -4756,7 +5188,7 @@
               if (dist(rawPt, c) <= 14 * invZ) {
                 state.selMenuOpen = false;
                 state.selAction = 'resize';
-                state.selDrag = { anchorX: c.ox, anchorY: c.oy, startW: Math.max(8, bw), startH: Math.max(8, bh), startSnap: snapshotOf(note), startBounds: bb, baseNote: deepClone({ strokes: note.strokes, shapes: note.shapes, angles: note.angles }) };
+                state.selDrag = { anchorX: c.ox, anchorY: c.oy, startW: Math.max(8, bw), startH: Math.max(8, bh), startSnap: snapshotOf(note), startBounds: bb, baseNote: deepClone({ strokes: note.strokes, shapes: note.shapes, angles: note.angles, fills: note.fills || [] }) };
                 updateSelectionBar();
                 return;
               }
@@ -5022,7 +5454,7 @@
         if ((state.shapeMode === 'line' || state.shapeMode === 'circle') && state.tapStartPt) {
           const snapped = findSmartSnap(rawPt, note, { useRuler: state.shapeMode === 'line', angleAnchor: state.tapStartPt });
           if (dist(state.tapStartPt, snapped) >= 4 / state.zoom) {
-            if (state.shapeMode === 'line') commitLine(note, state.tapStartPt, snapped);
+            if (state.shapeMode === 'line') commitLine(note, state.tapStartPt, snapped, state.tapStartPt.meta || null, snapped);
             else commitCircle(note, state.tapStartPt, dist(state.tapStartPt, snapped));
           }
           state.tapStartPt = null; state.hoverPoint = null; state.activeSnapTarget = null; requestRender();
@@ -5032,9 +5464,9 @@
         const snapped = findSmartSnap(rawPt, note, { useRuler: state.shapeMode === 'line' });
         state.activeSnapTarget = snapped.snapped ? { pt: snapped, kind: snapped.kind } : null;
         if (state.shapeMode === 'regular' || state.shapeMode === 'circle') {
-          state.shapeDraft = { kind: state.shapeMode, center: { x: snapped.x, y: snapped.y }, curr: { x: snapped.x, y: snapped.y } };
+          state.shapeDraft = { kind: state.shapeMode, center: { x: snapped.x, y: snapped.y }, curr: { x: snapped.x, y: snapped.y }, startMeta: snapped };
         } else {
-          state.shapeDraft = { kind: state.shapeMode, start: { x: snapped.x, y: snapped.y }, curr: { x: snapped.x, y: snapped.y } };
+          state.shapeDraft = { kind: state.shapeMode, start: { x: snapped.x, y: snapped.y }, curr: { x: snapped.x, y: snapped.y }, startMeta: snapped, currMeta: snapped };
         }
         state.isDrawing = true;
         requestRender();
@@ -5045,6 +5477,13 @@
         if (!note || note.deletedAt || !state.drawMode) return;
         const rawPt = screenToWorld(e.clientX, e.clientY);
         rawPt.p = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
+
+        // Hover eraser cursor preview
+        if (!state.isDrawing && state.tool === 'eraser') {
+          state.eraserCursorPt = { x: rawPt.x, y: rawPt.y };
+          requestRender();
+          return;
+        }
 
         // Hover snapping preview
         if (!state.isDrawing && !state.selAction && state.tool === 'shapes') {
@@ -5063,7 +5502,9 @@
         e.preventDefault();
 
         if (state.tool === 'eraser' && state.isDrawing) {
+          state.eraserCursorPt = { x: rawPt.x, y: rawPt.y };
           if (eraseAt(rawPt, note) && eraserSnapshotPending) { pushUndo(note, eraserSnapshotPending); eraserSnapshotPending = null; }
+          requestRender();
           return;
         }
 
@@ -5077,6 +5518,7 @@
           const anchor = d.center || d.start;
           const snapped = findSmartSnap(rawPt, note, { excludePt: anchor, useRuler: d.kind === 'line', angleAnchor: d.kind === 'line' || d.kind === 'regular' ? anchor : null });
           d.curr = { x: snapped.x, y: snapped.y };
+          d.currMeta = snapped;
           state.activeSnapTarget = snapped.snapped ? { pt: snapped, kind: snapped.kind } : null;
           requestRender();
           return;
@@ -5091,11 +5533,19 @@
               return;
             }
           }
-          const last = state.activeStroke.points[state.activeStroke.points.length - 1];
-          if (!last || dist(last, rawPt) >= 1.5 / state.zoom) {
-            state.activeStroke.points.push(rawPt);
-            requestRender();
+          // Capture 240Hz coalesced Apple Pencil samples for buttery smooth curves!
+          const events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : [e];
+          let added = false;
+          for (const ev of (events.length ? events : [e])) {
+            const pt = screenToWorld(ev.clientX, ev.clientY);
+            pt.p = typeof ev.pressure === 'number' && ev.pressure > 0 ? ev.pressure : rawPt.p;
+            const last = state.activeStroke.points[state.activeStroke.points.length - 1];
+            if (!last || dist(last, pt) >= 1.0 / state.zoom) {
+              state.activeStroke.points.push(pt);
+              added = true;
+            }
           }
+          if (added) requestRender();
         }
       }
 
@@ -5126,6 +5576,7 @@
           note.strokes = deepClone(d.baseNote.strokes);
           note.shapes = deepClone(d.baseNote.shapes);
           note.angles = deepClone(d.baseNote.angles);
+          if (d.baseNote.fills) note.fills = deepClone(d.baseNote.fills);
           transformSelection(note, (x, y) => ({
             x: d.anchorX + (x - d.anchorX) * s,
             y: d.anchorY + (y - d.anchorY) * s
@@ -5159,6 +5610,7 @@
           note.strokes = deepClone(d.baseNote.strokes);
           note.shapes = deepClone(d.baseNote.shapes);
           note.angles = deepClone(d.baseNote.angles);
+          if (d.baseNote.fills) note.fills = deepClone(d.baseNote.fills);
           transformSelection(note, (x, y) => rotatePointAround(x, y, d.cx, d.cy, delta));
           requestRender();
         } else if (state.selAction === 'pivot_hold') {
@@ -5200,6 +5652,16 @@
             sh.points = b.points.map((p) => rotatePointAround(p.x, p.y, d.anchor.x, d.anchor.y, delta));
             if (b.center) sh.center = rotatePointAround(b.center.x, b.center.y, d.anchor.x, d.anchor.y, delta);
           }
+          // Rotate any fill seedPts inside this shape cleanly!
+          if (d.baseFills) {
+            note.fills = deepClone(d.baseFills);
+            note.fills.forEach((f) => {
+              if (fillBelongsToShape(f, b)) {
+                const ns = rotatePointAround(f.seedPt.x, f.seedPt.y, d.anchor.x, d.anchor.y, delta);
+                f.seedPt = ns;
+              }
+            });
+          }
           requestRender();
         } else if (state.selAction === 'anchor_move') {
           const d = state.selDrag;
@@ -5220,14 +5682,57 @@
             sh.points = b.points.map((p) => ({ x: r1(p.x + dx), y: r1(p.y + dy) }));
             if (b.center) sh.center = { x: r1(b.center.x + dx), y: r1(b.center.y + dy) };
           }
+          if (d.baseFills) {
+            note.fills = deepClone(d.baseFills);
+            note.fills.forEach((f) => {
+              if (fillBelongsToShape(f, b)) {
+                f.x += dx; f.y += dy;
+                f.seedPt = { x: r1(f.seedPt.x + dx), y: r1(f.seedPt.y + dy) };
+              }
+            });
+          }
           requestRender();
         } else if (state.selAction === 'vertex') {
           const sh = note.shapes.find((s) => s.id === state.selDrag.shapeId);
           if (!sh) return;
-          const snapped = findSmartSnap(rawPt, note, { excludeShapeId: sh.id, useRuler: true });
-          state.activeSnapTarget = snapped.snapped ? { pt: snapped, kind: snapped.kind } : null;
           const k = state.selDrag.key;
           const orig = state.selDrag.origShape;
+          const anchorOpt = (sh.kind === 'line' && k === 'p1') ? { x: sh.x2, y: sh.y2 }
+                          : (sh.kind === 'line' && k === 'p2') ? { x: sh.x1, y: sh.y1 } : null;
+
+          // If endpoint is constrained to a circle, revolve smoothly around the circle circumference!
+          let snapped = null;
+          const cKey = k === 'p1' ? 'p1Constraint' : k === 'p2' ? 'p2Constraint' : null;
+          const existingConstraint = (sh.kind === 'line' && cKey) ? sh[cKey] : null;
+          if (existingConstraint && existingConstraint.type === 'circle') {
+            const cir = note.shapes.find((s) => s.id === existingConstraint.shapeId && s.kind === 'circle');
+            if (cir) {
+              const dEdge = Math.abs(dist(rawPt, { x: cir.cx, y: cir.cy }) - cir.r);
+              if (dEdge <= 34 / state.zoom) {
+                const ang = Math.atan2(rawPt.y - cir.cy, rawPt.x - cir.cx);
+                snapped = {
+                  x: cir.cx + Math.cos(ang) * cir.r,
+                  y: cir.cy + Math.sin(ang) * cir.r,
+                  snapped: true, kind: 'edge', hostShapeId: cir.id, hostType: 'circle', hostLabel: 'CIRCLE'
+                };
+              } else {
+                // Pulled far away — detach from circle cleanly!
+                delete sh[cKey];
+              }
+            } else {
+              delete sh[cKey];
+            }
+          }
+
+          if (!snapped) {
+            snapped = findSmartSnap(rawPt, note, { excludeShapeId: sh.id, useRuler: true, angleAnchor: anchorOpt });
+            // Attach circle constraint dynamically if dragging onto a circle!
+            if (sh.kind === 'line' && cKey) {
+              if (snapped.hostType === 'circle' && snapped.hostShapeId) sh[cKey] = { shapeId: snapped.hostShapeId, type: 'circle' };
+              else if (!snapped.snapped) delete sh[cKey];
+            }
+          }
+          state.activeSnapTarget = snapped.snapped ? { pt: snapped, kind: snapped.kind } : null;
           const applyCoupled = (nx, ny) => {
             (state.selDrag.coupledVerts || []).forEach((cv) => {
               const other = note.shapes.find((s) => s.id === cv.shapeId);
@@ -5297,8 +5802,10 @@
 
         if (state.tool === 'eraser') {
           state.isDrawing = false;
+          state.eraserCursorPt = null;
           if (!eraserSnapshotPending && note) scheduleSave(note, true);
           eraserSnapshotPending = null;
+          requestRender();
           return;
         }
 
@@ -5409,8 +5916,8 @@
           const sz = state.brushConfig.pen.size;
 
           if (d.kind === 'line') {
-            if (dist(d.start, d.curr) >= 6 / state.zoom) commitLine(note, d.start, d.curr);
-            else { state.tapStartPt = d.start; showToast('Tap end point'); }
+            if (dist(d.start, d.curr) >= 6 / state.zoom) commitLine(note, d.start, d.curr, d.startMeta, d.currMeta);
+            else { state.tapStartPt = { x: d.start.x, y: d.start.y, meta: d.startMeta }; showToast('Tap end point'); }
           } else if (d.kind === 'circle') {
             const r = dist(d.center, d.curr);
             if (r >= 6 / state.zoom) commitCircle(note, d.center, r);
@@ -5530,29 +6037,36 @@
         return mergedAny;
       }
 
-      function commitLine(note, a, b) {
+      function commitLine(note, a, b, metaA = null, metaB = null) {
         pushUndo(note);
         const pA = { x: r1(a.x), y: r1(a.y) };
         const pB = { x: r1(b.x), y: r1(b.y) };
-        // Auto-create real meeting vertices on any existing polygon edge / line (including red × intersections!)
+        const isCircleA = metaA?.hostType === 'circle' && metaA?.hostShapeId;
+        const isCircleB = metaB?.hostType === 'circle' && metaB?.hostShapeId;
+
+        // Only weld onto straight polygon edge / line if NOT explicitly snapped to a CIRCLE!
         const existingInts = getAllIntersections(note);
-        const hostedA = absorbPointIntoHostEdge(note, pA, 3.8);
-        const hostedB = absorbPointIntoHostEdge(note, pB, 3.8);
+        const hostedA = isCircleA ? null : absorbPointIntoHostEdge(note, pA, 3.8);
+        const hostedB = isCircleB ? null : absorbPointIntoHostEdge(note, pB, 3.8);
         // If an endpoint landed on a circle-circle intersection (no straight edge), create a permanent meeting dot
-        [ { pt: pA, hosted: hostedA }, { pt: pB, hosted: hostedB } ].forEach(({ pt, hosted }) => {
-          if (!hosted && existingInts.some((ip) => dist(ip, pt) <= 3.8)) {
+        [ { pt: pA, hosted: hostedA, isCir: isCircleA }, { pt: pB, hosted: hostedB, isCir: isCircleB } ].forEach(({ pt, hosted, isCir }) => {
+          if (!hosted && !isCir && existingInts.some((ip) => dist(ip, pt) <= 3.8)) {
             if (!(note.points || []).some((mp) => dist(resolveMarkerPoint(mp, note), pt) <= 3.5)) {
               note.points.push({ id: uid('pt'), x: pt.x, y: pt.y, color: '#007AFF' });
             }
           }
         });
         const newLine = { id: uid('sh'), kind: 'line', x1: pA.x, y1: pA.y, x2: pB.x, y2: pB.y, color: state.color, size: state.brushConfig.pen.size };
+        if (isCircleA) newLine.p1Constraint = { shapeId: metaA.hostShapeId, type: 'circle' };
+        if (isCircleB) newLine.p2Constraint = { shapeId: metaB.hostShapeId, type: 'circle' };
         note.shapes.push(newLine);
 
-        // Immediately merge if connecting to another open line/polyline endpoint (e.g. CA + GA -> single CAG polyline!)
-        const mergedA = mergeOpenPairAtEndpoint(note, pA, 3.8);
-        const mergedB = mergeOpenPairAtEndpoint(note, pB, 3.8);
-        if (mergedA || mergedB) {
+        // Immediately merge if connecting to another open line/polyline endpoint (skip if circle-constrained so it revolves freely!)
+        const mergedA = !isCircleA && mergeOpenPairAtEndpoint(note, pA, 3.8);
+        const mergedB = !isCircleB && mergeOpenPairAtEndpoint(note, pB, 3.8);
+        if (isCircleA || isCircleB) {
+          showToast('Attached to circle (drag to revolve)');
+        } else if (mergedA || mergedB) {
           showToast('Connected at shared vertex');
         }
         ensurePaperHeight(); scheduleSave(note, true);
@@ -5607,8 +6121,22 @@
         }
       }, true);
 
+      // When Pen mode is OFF, tapping anywhere on empty paper summons iPad's on-screen keyboard cleanly
+      noteScroll.addEventListener('click', (e) => {
+        if (state.drawMode) return;
+        const note = getActiveNote();
+        if (!note || note.deletedAt) return;
+        if (e.target.closest('.check-circle, .toolbar, .popover, .table-tools-bar, .note-title-input')) return;
+        if (document.activeElement !== noteEditor) {
+          noteEditor.focus();
+        }
+      });
+
       canvas.addEventListener('pointerdown', handlePointerDown);
       canvas.addEventListener('pointermove', handlePointerMove);
+      canvas.addEventListener('pointerleave', () => {
+        if (state.eraserCursorPt) { state.eraserCursorPt = null; requestRender(); }
+      });
       canvas.addEventListener('pointerup', handlePointerUp);
       canvas.addEventListener('pointercancel', handlePointerUp);
       canvas.addEventListener('pointerleave', () => { if (!state.isDrawing) { state.hoverPoint = null; state.activeSnapTarget = null; requestRender(); } });
@@ -5674,6 +6202,27 @@
             state.panY = curMid.y + scrollTop - wy * nextZoom;
             updateZoomUI();
           }
+        } else if (directs.length === 1 && state.pencilOnly && state.drawMode && mainEl.classList.contains('is-zoomed')) {
+          // Apple Pencil Only mode + zoomed: 1 finger smoothly pans the canvas!
+          const t = directs[0];
+          const st = twoF.starts.get(t.identifier);
+          if (st) {
+            const dx = t.clientX - st.x;
+            const dy = t.clientY - st.y;
+            if (twoF.mode === 'pending' && Math.hypot(dx, dy) > 6) {
+              twoF.mode = 'pan1';
+              twoF.startPanX = state.panX;
+              twoF.startPanY = state.panY;
+              twoF.panStartX = t.clientX;
+              twoF.panStartY = t.clientY;
+            }
+            if (twoF.mode === 'pan1') {
+              e.preventDefault();
+              state.panX = twoF.startPanX + (t.clientX - twoF.panStartX);
+              state.panY = twoF.startPanY + (t.clientY - twoF.panStartY);
+              updateZoomUI();
+            }
+          }
         } else if (twoF.mode === 'pending') {
           for (const t of directs) {
             const st = twoF.starts.get(t.identifier);
@@ -5737,12 +6286,65 @@
         c.lineWidth = bc.size;
         c.lineCap = brushPopTool === 'highlighter' ? 'butt' : 'round';
         c.lineJoin = 'round';
-        if (brushPopTool === 'pencil') c.setLineDash([0.8, 0.5]);
-        c.beginPath();
-        c.moveTo(18, 22);
-        c.bezierCurveTo(64, 6, 134, 36, 190, 18);
+        const traceCurve = () => {
+          c.beginPath();
+          c.moveTo(18, 22);
+          c.bezierCurveTo(64, 6, 134, 36, 190, 18);
+        };
+        if (brushPopTool === 'pencil') {
+          c.globalAlpha = bc.opacity * 0.16;
+          c.lineWidth = bc.size * 1.38;
+          traceCurve(); c.stroke();
+          c.globalAlpha = bc.opacity;
+          c.lineWidth = bc.size;
+        }
+        traceCurve();
         c.stroke();
         c.restore();
+      }
+
+      /* ============================================================
+         ERASER OPTIONS POPOVER (PIXEL / OBJECT + SIZE)
+         ============================================================ */
+      function updateEraserPopoverUI() {
+        const isPixel = state.eraserMode === 'pixel';
+        document.querySelectorAll('#eraserPopover .eraser-mode-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.emode === state.eraserMode);
+        });
+        $('eraserModeHint').textContent = isPixel
+          ? 'Erases ink & fills precisely'
+          : 'Removes whole strokes & shapes';
+        const sz = clamp(Math.round(state.eraserSize), 4, 64);
+        $('eraserSizeSlider').value = sz;
+        $('eraserSizeVal').textContent = `${sz} px`;
+        const circ = $('eraserPreviewCircle');
+        const vis = Math.min(48, sz);
+        circ.style.width = `${vis}px`;
+        circ.style.height = `${vis}px`;
+        circ.style.borderStyle = isPixel ? 'solid' : 'dashed';
+        circ.style.borderColor = isPixel ? 'var(--text-primary)' : '#FF3B30';
+        document.querySelectorAll('#eraserPresets .size-preset-btn').forEach((b) => {
+          b.classList.toggle('active', Math.abs(parseInt(b.dataset.esize, 10) - sz) <= 2);
+        });
+      }
+
+      function setEraserMode(mode) {
+        state.eraserMode = mode === 'object' ? 'object' : 'pixel';
+        updateEraserPopoverUI();
+        savePrefs();
+        requestRender();
+      }
+
+      function setEraserSize(size) {
+        state.eraserSize = clamp(Math.round(Number(size) || 18), 4, 64);
+        updateEraserPopoverUI();
+        savePrefs();
+        requestRender();
+      }
+
+      function openEraserPopover(anchorEl) {
+        updateEraserPopoverUI();
+        togglePopover('eraserPopover', anchorEl, true);
       }
 
       /* ============================================================
@@ -5763,6 +6365,7 @@
         state.tool = tool;
         document.querySelectorAll('.draw-toolbar .dt-tool[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
         if (tool !== 'shapes') { clearDrafts(); closePopover('shapesPopover'); }
+        if (tool !== 'eraser') { state.eraserCursorPt = null; closePopover('eraserPopover'); }
         if (tool !== 'select') clearSelection();
         updateToolClasses(); updateSelectionBar(); updateAngleCreatorBar(); requestRender();
       }
@@ -5826,8 +6429,6 @@
 
       function setVertexSnap(on) {
         state.vertexSnap = !!on;
-        $('vertexSnapSwitch').classList.toggle('on', state.vertexSnap);
-        $('vertexSnapSwitch').setAttribute('aria-checked', String(state.vertexSnap));
         $('magnetQuickBtn').classList.toggle('on', state.vertexSnap);
         $('magnetQuickLabel').textContent = state.vertexSnap ? 'Snap' : 'Off';
         savePrefs(); requestRender();
@@ -5842,9 +6443,8 @@
         state.angleSnap = !!on;
         $('angleSnapSwitch').classList.toggle('on', state.angleSnap);
         $('angleSnapSwitch').setAttribute('aria-checked', String(state.angleSnap));
-        $('angleWheelRow').classList.toggle('dim', !state.angleSnap);
+        $('angleDegBtn').classList.toggle('dim', !state.angleSnap);
         savePrefs();
-        renderAngleWheel();
       }
 
       function setAngleSnapStep(deg, autoEnable = false) {
@@ -5854,45 +6454,10 @@
         $('angleDegBtn').textContent = formatSnapDeg(v);
         if (autoEnable && !state.angleSnap) setAngleSnap(true);
         else savePrefs();
-        renderAngleWheel();
-      }
-
-      function renderAngleWheel() {
-        const cvs = $('angleWheelCanvas');
-        if (!cvs) return;
-        const rect = cvs.parentElement?.getBoundingClientRect();
-        const w = Math.max(120, Math.round(rect?.width || 190));
-        const h = 30;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        cvs.width = w * dpr;
-        cvs.height = h * dpr;
-        const c = cvs.getContext('2d');
-        c.setTransform(dpr, 0, 0, dpr, 0, 0);
-        c.clearRect(0, 0, w, h);
-
-        const val = state.angleSnapStep;
-        const pxPerDeg = 5;
-        const centerX = w / 2;
-        const startDeg = Math.max(0, Math.floor(val - centerX / pxPerDeg));
-        const endDeg = Math.min(180, Math.ceil(val + centerX / pxPerDeg));
-
-        for (let d = startDeg; d <= endDeg; d++) {
-          const x = centerX + (d - val) * pxPerDeg;
-          const isMajor = d % 15 === 0;
-          const isMid = d % 5 === 0;
-          const alpha = clamp(1 - Math.abs(x - centerX) / (w * 0.52), 0.12, 1);
-          c.strokeStyle = state.darkMode ? `rgba(242,242,247,${alpha * (isMajor ? 0.9 : isMid ? 0.6 : 0.35)})`
-                                         : `rgba(28,28,30,${alpha * (isMajor ? 0.85 : isMid ? 0.5 : 0.25)})`;
-          c.lineWidth = isMajor ? 1.6 : 1;
-          const top = isMajor ? 5 : isMid ? 9 : 13;
-          c.beginPath(); c.moveTo(x, top); c.lineTo(x, h - 5); c.stroke();
-        }
       }
 
       function setShapeFill(on) {
-        state.shapeFill = !!on;
-        $('shapeFillSwitch').classList.toggle('on', state.shapeFill);
-        $('shapeFillSwitch').setAttribute('aria-checked', String(state.shapeFill));
+        state.shapeFill = false;
         savePrefs();
       }
 
@@ -5910,11 +6475,10 @@
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.content = state.darkMode ? '#1C1C1E' : '#F2F2F7';
         if (state.ruler.visible) renderRuler();
-        renderAngleWheel();
         savePrefs(); requestRender();
       }
 
-      const POPOVERS = ['formatPopover', 'shapesPopover', 'brushPopover', 'selectPopover', 'morePopover', 'sharePopover', 'numpadPopover'];
+      const POPOVERS = ['formatPopover', 'shapesPopover', 'brushPopover', 'eraserPopover', 'selectPopover', 'morePopover', 'sharePopover', 'numpadPopover'];
       function closeAllPopovers(except = []) {
         const keep = new Set(Array.isArray(except) ? except : [except]);
         POPOVERS.forEach((id) => { if (!keep.has(id)) $(id).classList.remove('show'); });
@@ -5947,6 +6511,19 @@
       /* ============================================================
          RICH TEXT, CHECKLISTS & TABLES
          ============================================================ */
+      noteTitleInput.addEventListener('input', () => {
+        const note = getActiveNote();
+        if (!note || note.deletedAt) return;
+        note.title = noteTitleInput.value;
+        scheduleSave(note);
+      });
+      noteTitleInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          noteEditor.focus();
+        }
+      });
+
       noteEditor.addEventListener('input', () => {
         const note = getActiveNote();
         if (!note || note.deletedAt) return;
@@ -6143,7 +6720,10 @@
           if (t === 'shapes') {
             if (state.tool !== 'shapes') setTool('shapes');
             togglePopover('shapesPopover', btn, true);
-            if ($('shapesPopover').classList.contains('show')) requestAnimationFrame(renderAngleWheel);
+            return;
+          }
+          if (t === 'eraser' && state.tool === 'eraser') {
+            openEraserPopover(btn);
             return;
           }
           if (t === 'select' && state.tool === 'select') {
@@ -6183,6 +6763,18 @@
         });
       });
 
+      // Eraser options popover controls
+      document.querySelectorAll('#eraserPopover .eraser-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setEraserMode(btn.dataset.emode);
+          showToast(btn.dataset.emode === 'object' ? 'Object Eraser' : 'Pixel Eraser');
+        });
+      });
+      $('eraserSizeSlider').addEventListener('input', (e) => setEraserSize(e.target.value));
+      document.querySelectorAll('#eraserPresets .size-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setEraserSize(btn.dataset.esize));
+      });
+
       // Ruler toggle
       rulerToggleBtn.addEventListener('click', () => {
         state.ruler.visible = !state.ruler.visible;
@@ -6202,9 +6794,7 @@
       document.querySelectorAll('#quickSides .quick-side-btn').forEach((b) => b.addEventListener('click', () => setPolygonSides(b.dataset.sides)));
       document.querySelectorAll('#unitControl .seg-btn').forEach((b) => b.addEventListener('click', () => setUnit(b.dataset.unit)));
 
-      $('vertexSnapRow').addEventListener('click', () => setVertexSnap(!state.vertexSnap));
       $('angleSnapRow').addEventListener('click', () => setAngleSnap(!state.angleSnap));
-      $('shapeFillRow').addEventListener('click', () => setShapeFill(!state.shapeFill));
       $('autoLabelRow').addEventListener('click', () => setAutoLabel(!state.autoLabel));
 
       // Select Mode popover buttons (Lasso / Move Side)
@@ -6399,27 +6989,6 @@
         requestRender();
       });
 
-      // Horizontal Angle Snap Wheel drag (Apple Pencil or finger)
-      const angleWheelWrap = $('angleWheelWrap');
-      let wheelDrag = null;
-      angleWheelWrap.addEventListener('pointerdown', (e) => {
-        e.stopPropagation(); e.preventDefault();
-        try { angleWheelWrap.setPointerCapture(e.pointerId); } catch {}
-        wheelDrag = { id: e.pointerId, startX: e.clientX, startVal: state.angleSnapStep };
-        if (!state.angleSnap) setAngleSnap(true);
-      });
-      angleWheelWrap.addEventListener('pointermove', (e) => {
-        if (!wheelDrag || e.pointerId !== wheelDrag.id) return;
-        e.preventDefault();
-        const dx = e.clientX - wheelDrag.startX;
-        const raw = clamp(wheelDrag.startVal - dx / 4.2, 0.5, 90);
-        // Snap gently to clean integers (or 0.5 steps when below 10°)
-        const next = raw < 10 ? Math.round(raw * 2) / 2 : Math.round(raw);
-        setAngleSnapStep(next, true);
-      });
-      angleWheelWrap.addEventListener('pointerup', (e) => { if (wheelDrag?.id === e.pointerId) wheelDrag = null; });
-      angleWheelWrap.addEventListener('pointercancel', () => { wheelDrag = null; });
-
       // Compact Numpad Popover shared by Angle Snap (decimal) & Divide Points (integer)
       let npBuffer = '15';
       let npFresh = true;
@@ -6493,12 +7062,12 @@
       $('selFlipHBtn').addEventListener('click', () => {
         const note = getActiveNote(); const bb = note && getSelectionBounds(note); if (!bb) return;
         const cx = (bb.minX + bb.maxX) / 2;
-        pushUndo(note); transformSelection(note, (x, y) => ({ x: 2 * cx - x, y })); scheduleSave(note, true); requestRender(); showToast('Flipped H');
+        pushUndo(note); transformSelection(note, (x, y) => ({ x: 2 * cx - x, y })); recomputeFillRegions(note); scheduleSave(note, true); requestRender(); showToast('Flipped H');
       });
       $('selFlipVBtn').addEventListener('click', () => {
         const note = getActiveNote(); const bb = note && getSelectionBounds(note); if (!bb) return;
         const cy = (bb.minY + bb.maxY) / 2;
-        pushUndo(note); transformSelection(note, (x, y) => ({ x, y: 2 * cy - y })); scheduleSave(note, true); requestRender(); showToast('Flipped V');
+        pushUndo(note); transformSelection(note, (x, y) => ({ x, y: 2 * cy - y })); recomputeFillRegions(note); scheduleSave(note, true); requestRender(); showToast('Flipped V');
       });
       $('selCopyBtn').addEventListener('click', () => {
         const note = getActiveNote(); if (!note || !hasSelection()) return;
@@ -6591,7 +7160,7 @@
         if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? performRedo() : performUndo(); }
         else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); performRedo(); }
         else if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); createNewNote(); }
-        else if ((e.key === 'Delete' || e.key === 'Backspace') && state.drawMode && hasSelection() && document.activeElement !== noteEditor) {
+        else if ((e.key === 'Delete' || e.key === 'Backspace') && state.drawMode && hasSelection() && document.activeElement !== noteEditor && document.activeElement !== noteTitleInput) {
           e.preventDefault(); $('selDeleteBtn').click();
         } else if (e.key === 'Escape') { clearDrafts(); clearSelection(); closeAllPopovers(); requestRender(); }
       });
@@ -6607,7 +7176,9 @@
         setVertexSnap(state.vertexSnap);
         setAngleSnapStep(state.angleSnapStep, false);
         setAngleSnap(state.angleSnap);
-        setShapeFill(state.shapeFill);
+        setEraserMode(state.eraserMode);
+        setEraserSize(state.eraserSize);
+        setShapeFill(false);
         setAutoLabel(state.autoLabel);
         setDivideCount(state.divideCount);
         setSelectMode(state.selectMode);
